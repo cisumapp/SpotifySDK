@@ -148,13 +148,18 @@ public extension SpotifyPathfinderOperation {
     )
 
     static let getArtist = SpotifyPathfinderOperation(
+        operationName: "getArtist",
+        sha256Hash: "da983e813cbf2b6b5536d713c77d0187e1a3bcda6f8cd5b682e01cd18610ea09"
+    )
+    
+    static let fetchPlaylistContents = SpotifyPathfinderOperation(
+        operationName: "fetchPlaylist",
+        sha256Hash: "a65e12194ed5fc443a1cdebed5fabe33ca5b07b987185d63c72483867ad13cb4"
+    )
+    
+    static let queryArtistOverview = SpotifyPathfinderOperation(
         operationName: "queryArtistOverview",
         sha256Hash: "7f86ff63e38c24973a2842b672abe44c910c1973978dc8a4a0cb648edef34527"
-    )
-
-    static let fetchPlaylistContents = SpotifyPathfinderOperation(
-        operationName: "fetchPlaylistContents",
-        sha256Hash: "32b05e92e438438408674f95d0fdad8082865dc32acd55bd97f5113b8579092b"
     )
 }
 

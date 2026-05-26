@@ -1,5 +1,11 @@
 import Foundation
+import Combine
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 import SpotifySDKCore
 
 // MARK: - Auth Mode
@@ -56,6 +62,9 @@ public final class SpotifyOAuthSession {
     private let tokenStore: any SpotifyTokenStore
     private var refreshTask: Task<Void, Never>?
     private let refreshMargin: TimeInterval = 300 // 5 minutes before expiry
+    
+    @ObservationIgnored
+    private var cancellables = Set<AnyCancellable>()
 
     public init(
         mode: SpotifyAuthMode,
@@ -63,11 +72,49 @@ public final class SpotifyOAuthSession {
     ) {
         self.mode = mode
         self.tokenStore = tokenStore
+        
+        setupLifecycleObservation()
     }
 
     deinit {
         // Task cancellation in deinit is limited by MainActor isolation in Swift 6.
         // We ensure tasks are properly cancelled during sign-out or session reset.
+        // ARC automatically cancels AnyCancellables when they are deallocated.
+    }
+    
+    private func setupLifecycleObservation() {
+        let name: Notification.Name?
+        #if canImport(UIKit)
+        name = UIApplication.willEnterForegroundNotification
+        #elseif canImport(AppKit)
+        name = NSApplication.willBecomeActiveNotification
+        #else
+        name = nil
+        #endif
+        
+        if let name = name {
+            NotificationCenter.default.publisher(for: name)
+                .sink { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        self?.checkTokenExpiryOnForeground()
+                    }
+                }
+                .store(in: &cancellables)
+        }
+    }
+    
+    private func checkTokenExpiryOnForeground() {
+        guard let tokens else { return }
+        let expiresAt = tokens.accessToken.expiresAt
+        let refreshAt = expiresAt.addingTimeInterval(-refreshMargin)
+        
+        // If we have passed the refresh threshold while in the background, refresh immediately.
+        if Date() >= refreshAt {
+            triggerSilentRefresh()
+        } else {
+            // Re-schedule the refresh task just in case it got suspended or cancelled.
+            scheduleRefresh(for: tokens)
+        }
     }
 
     // MARK: - Public API
@@ -99,10 +146,8 @@ public final class SpotifyOAuthSession {
 
     /// Force a token refresh (shows the webview briefly for silent refresh).
     public func refresh() {
+        if case .refreshing = state { return }
         state = .refreshing
-        // The silent refresh WebView will be shown at zero size
-        // and will re-extract tokens using existing cookies
-        state = .extractingTokens
     }
 
     /// Clear all tokens and reset session.
@@ -146,10 +191,8 @@ public final class SpotifyOAuthSession {
 
     private func triggerSilentRefresh() {
         if case .extractingTokens = state { return }
+        if case .refreshing = state { return }
         state = .refreshing
-        // Consumer should check `needsRefresh` and present a hidden extractor
-        // The SpotifySDK auto-handles this via SpotifySilentRefreshView
-        state = .extractingTokens
     }
 }
 
