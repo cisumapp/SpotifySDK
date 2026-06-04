@@ -1,5 +1,5 @@
-import Foundation
 import CryptoKit
+import Foundation
 
 // MARK: - TOTP Generator
 
@@ -26,29 +26,27 @@ public enum SpotifyTOTP {
     ) -> String {
         let counter = UInt64(date.timeIntervalSince1970 / interval)
         let counterBytes = counter.bigEndianBytes
-        let digest: Data
-
-        switch algorithm {
+        let digest = switch algorithm {
         case .sha1:
-            digest = Data(HMAC<Insecure.SHA1>.authenticationCode(for: counterBytes, using: SymmetricKey(data: secret)))
+            Data(HMAC<Insecure.SHA1>.authenticationCode(for: counterBytes, using: SymmetricKey(data: secret)))
         case .sha256:
-            digest = Data(HMAC<SHA256>.authenticationCode(for: counterBytes, using: SymmetricKey(data: secret)))
+            Data(HMAC<SHA256>.authenticationCode(for: counterBytes, using: SymmetricKey(data: secret)))
         case .sha512:
-            digest = Data(HMAC<SHA512>.authenticationCode(for: counterBytes, using: SymmetricKey(data: secret)))
+            Data(HMAC<SHA512>.authenticationCode(for: counterBytes, using: SymmetricKey(data: secret)))
         }
 
         guard let lastByte = digest.last else {
             return String(repeating: "0", count: digits)
         }
 
-        let offset = Int(lastByte & 0x0f)
-        let binary = (UInt32(digest[offset] & 0x7f) << 24)
-            | (UInt32(digest[offset + 1] & 0xff) << 16)
-            | (UInt32(digest[offset + 2] & 0xff) << 8)
-            | UInt32(digest[offset + 3] & 0xff)
+        let offset = Int(lastByte & 0x0F)
+        let binary = (UInt32(digest[offset] & 0x7F) << 24)
+            | (UInt32(digest[offset + 1] & 0xFF) << 16)
+            | (UInt32(digest[offset + 2] & 0xFF) << 8)
+            | UInt32(digest[offset + 3] & 0xFF)
 
         var modulus = 1
-        for _ in 0..<digits {
+        for _ in 0 ..< digits {
             modulus *= 10
         }
 
@@ -68,7 +66,7 @@ public enum SpotifyTOTP {
 // MARK: - Live TOTP Source
 
 public actor SpotifyLiveTOTPSource: SpotifyTOTPSource {
-    private struct CachedSecret: Sendable {
+    private struct CachedSecret {
         let version: Int
         let bytes: [UInt8]
         let expiry: Date
@@ -77,7 +75,7 @@ public actor SpotifyLiveTOTPSource: SpotifyTOTPSource {
     private let session: URLSession
     private var cachedSecret: CachedSecret?
     private let cacheTTL: TimeInterval = 15 * 60
-    private let fallbackSecret: CachedSecret = CachedSecret(
+    private let fallbackSecret: CachedSecret = .init(
         version: 18,
         bytes: [70, 60, 33, 57, 92, 120, 90, 33, 32, 62, 62, 55, 126, 93, 66, 35, 108, 68],
         expiry: .distantPast
@@ -111,7 +109,8 @@ public actor SpotifyLiveTOTPSource: SpotifyTOTPSource {
             let (data, response) = try await session.data(from: url)
 
             guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
+                  (200 ... 299).contains(httpResponse.statusCode)
+            else {
                 cachedSecret = fallbackSecret
                 return fallbackSecret
             }
@@ -120,14 +119,15 @@ public actor SpotifyLiveTOTPSource: SpotifyTOTPSource {
             guard let secrets = decoded as? [String: [Int]],
                   let versionKey = secrets.keys.max(by: { Int($0) ?? 0 < Int($1) ?? 0 }),
                   let secretValues = secrets[versionKey],
-                  !secretValues.isEmpty else {
+                  !secretValues.isEmpty
+            else {
                 cachedSecret = fallbackSecret
                 return fallbackSecret
             }
 
             let cached = CachedSecret(
                 version: Int(versionKey) ?? fallbackSecret.version,
-                bytes: secretValues.map { UInt8($0 & 0xff) },
+                bytes: secretValues.map { UInt8($0 & 0xFF) },
                 expiry: Date().addingTimeInterval(cacheTTL)
             )
             cachedSecret = cached

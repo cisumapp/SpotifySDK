@@ -29,15 +29,15 @@ public struct SpicyLyricLine: Codable, Sendable, Equatable, Hashable {
 public struct SpicyLyricsClient: Sendable {
     private let authService: SpotifyAuthService
     private let session: URLSession
-    
+
     public init(authService: SpotifyAuthService, session: URLSession = .shared) {
         self.authService = authService
         self.session = session
     }
-    
+
     public func fetchLyrics(trackId: String) async throws -> [SpicyLyricLine]? {
         let token = try await authService.currentAccessToken()
-        
+
         guard let url = URL(string: "https://api.spicylyrics.org/query") else {
             throw SpotifySDKError.missingConfiguration("Invalid SpicyLyrics API URL")
         }
@@ -45,34 +45,34 @@ public struct SpicyLyricsClient: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "SpicyLyrics-WebAuth")
-        
+
         let payload: [String: Any] = [
             "queries": [
                 [
                     "operation": "lyrics",
                     "variables": [
                         "id": trackId,
-                        "auth": "SpicyLyrics-WebAuth"
-                    ]
-                ]
+                        "auth": "SpicyLyrics-WebAuth",
+                    ],
+                ],
             ],
             "client": [
-                "version": "unknown"
-            ]
+                "version": "unknown",
+            ],
         ]
-        
+
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
-        
+
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
             return nil
         }
-        
+
         let json = try JSONDecoder().decode(SpicyLyricsResponse.self, from: data)
         guard let result = json.queries.first?.result.data, result.type == "Syllable" else {
             return nil
         }
-        
+
         var lines: [SpicyLyricLine] = []
         for lineData in result.Content {
             let leadSyllables = lineData.Lead.Syllables ?? []
@@ -84,20 +84,20 @@ public struct SpicyLyricsClient: Sendable {
                     isPartOfWord: syl.IsPartOfWord ?? false
                 )
             }
-            
+
             // Reconstruct the text line by appending spaces where needed
             var text = ""
             for (idx, syl) in syllables.enumerated() {
                 text += syl.text
-                if !syl.isPartOfWord && idx < syllables.count - 1 {
+                if !syl.isPartOfWord, idx < syllables.count - 1 {
                     text += " "
                 }
             }
             let startTime = lineData.Lead.StartTime / 1000.0
-            
+
             lines.append(SpicyLyricLine(timestamp: startTime, text: text.trimmingCharacters(in: .whitespacesAndNewlines), syllables: syllables))
         }
-        
+
         return lines
     }
 }

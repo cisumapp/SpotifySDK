@@ -1,8 +1,8 @@
 import Foundation
 import SpotifySDKCore
 
-extension SpotifyPathfinderClient {
-    public func fetchLibraryV3(
+public extension SpotifyPathfinderClient {
+    func fetchLibraryV3(
         filters: [String] = ["Playlists"],
         order: String? = nil,
         textFilter: String = "",
@@ -24,7 +24,7 @@ extension SpotifyPathfinderClient {
             "flatten": flatten,
             "expandedFolders": expandedFolders,
             "folderUri": folderUri ?? NSNull(),
-            "includeFoldersWhenFlattening": includeFoldersWhenFlattening
+            "includeFoldersWhenFlattening": includeFoldersWhenFlattening,
         ]
 
         let data = try await performQuery(operation: .libraryV3, variables: variables)
@@ -37,7 +37,7 @@ extension SpotifyPathfinderClient {
         return SpotifyPathfinderDocument(data: document)
     }
 
-    public func fetchLibraryPage(
+    func fetchLibraryPage(
         filters: [String] = [],
         order: String? = nil,
         textFilter: String = "",
@@ -59,7 +59,7 @@ extension SpotifyPathfinderClient {
             "flatten": flatten,
             "expandedFolders": expandedFolders,
             "folderUri": folderUri ?? NSNull(),
-            "includeFoldersWhenFlattening": includeFoldersWhenFlattening
+            "includeFoldersWhenFlattening": includeFoldersWhenFlattening,
         ]
 
         let data = try await performQuery(operation: .libraryV3, variables: variables)
@@ -67,10 +67,10 @@ extension SpotifyPathfinderClient {
         return response.toDomain()
     }
 
-    public func fetchLibraryTracks(offset: Int = 0, limit: Int = 50) async throws -> SpotifyLikedSongsPage {
+    func fetchLibraryTracks(offset: Int = 0, limit: Int = 50) async throws -> SpotifyLikedSongsPage {
         let variables: [String: Any] = [
             "offset": offset,
-            "limit": limit
+            "limit": limit,
         ]
 
         let data = try await performQuery(operation: .fetchLibraryTracks, variables: variables)

@@ -16,34 +16,34 @@ public actor SpotifyRESTClient {
         self.auth = auth
         self.transport = transport
     }
-    
+
     // MARK: - Core Execution
-    
+
     private func performRequest(path: String, queryItems: [URLQueryItem]) async throws -> Data {
         let tokens = try await auth.currentSessionTokens()
-        
+
         var urlComponents = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         urlComponents.queryItems = queryItems
-        
+
         guard let url = urlComponents.url else {
             throw SpotifySDKError.invalidResponse
         }
-        
+
         let headers: [String: String] = [
             "Authorization": "Bearer \(tokens.accessToken.value)",
             "Accept": "application/json",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         ]
-        
+
         let request = SpotifyHTTPRequest(
             url: url,
             method: .get,
             headers: headers,
             body: nil
         )
-        
+
         let (data, response) = try await transport.send(request.urlRequest())
-        
+
         guard response.isSuccess else {
             let status = response.statusCode
             if status == 429 {
@@ -58,12 +58,12 @@ public actor SpotifyRESTClient {
                 throw SpotifySDKError.transportFailed("REST API returned status \(status) for \(path)")
             }
         }
-        
+
         return data
     }
-    
-    nonisolated private func decodeResponse<T: Decodable>(
-        _ type: T.Type,
+
+    private nonisolated func decodeResponse<T: Decodable>(
+        _: T.Type,
         from data: Data,
         context: String
     ) throws -> T {
@@ -75,9 +75,9 @@ public actor SpotifyRESTClient {
             throw error
         }
     }
-    
+
     // MARK: - API Methods
-    
+
     /// Fetches the current user's top tracks.
     /// - Parameters:
     ///   - timeRange: "short_term" (4 weeks), "medium_term" (6 months), or "long_term" (all time).
@@ -85,15 +85,15 @@ public actor SpotifyRESTClient {
     public func fetchTopTracks(timeRange: String = "short_term", limit: Int = 50) async throws -> [SpotifyTrack] {
         let queryItems = [
             URLQueryItem(name: "time_range", value: timeRange),
-            URLQueryItem(name: "limit", value: String(limit))
+            URLQueryItem(name: "limit", value: String(limit)),
         ]
-        
+
         let data = try await performRequest(path: "me/top/tracks", queryItems: queryItems)
         let page = try decodeResponse(RESTPagingResponse<RESTTrack>.self, from: data, context: "top tracks")
-        
+
         return page.items.map { $0.toDomain() }
     }
-    
+
     /// Fetches the current user's top artists.
     /// - Parameters:
     ///   - timeRange: "short_term" (4 weeks), "medium_term" (6 months), or "long_term" (all time).
@@ -101,49 +101,56 @@ public actor SpotifyRESTClient {
     public func fetchTopArtists(timeRange: String = "short_term", limit: Int = 50) async throws -> [SpotifyArtist] {
         let queryItems = [
             URLQueryItem(name: "time_range", value: timeRange),
-            URLQueryItem(name: "limit", value: String(limit))
+            URLQueryItem(name: "limit", value: String(limit)),
         ]
-        
+
         let data = try await performRequest(path: "me/top/artists", queryItems: queryItems)
         let page = try decodeResponse(RESTPagingResponse<RESTArtist>.self, from: data, context: "top artists")
-        
+
         return page.items.map { $0.toDomain() }
     }
-    
+
     /// Fetches new album releases.
     public func fetchNewReleases(limit: Int = 50) async throws -> [SpotifyAlbum] {
         let queryItems = [
-            URLQueryItem(name: "limit", value: String(limit))
+            URLQueryItem(name: "limit", value: String(limit)),
         ]
-        
+
         let data = try await performRequest(path: "browse/new-releases", queryItems: queryItems)
         let response = try decodeResponse(RESTNewReleasesResponse.self, from: data, context: "new releases")
-        
+
         return response.albums.items.map { $0.toDomain() }
+    }
+
+    /// Fetches a single track by ID.
+    public func fetchTrack(id: String) async throws -> SpotifyTrack {
+        let data = try await performRequest(path: "tracks/\(id)", queryItems: [])
+        let response = try decodeResponse(RESTTrack.self, from: data, context: "track \(id)")
+        return response.toDomain()
     }
 }
 
 // MARK: - Internal REST DTOs
 
-fileprivate struct RESTNewReleasesResponse: Decodable {
+private struct RESTNewReleasesResponse: Decodable {
     let albums: RESTPagingResponse<RESTAlbum>
 }
 
-fileprivate struct RESTPagingResponse<T: Decodable>: Decodable {
+private struct RESTPagingResponse<T: Decodable>: Decodable {
     let items: [T]
 }
 
-fileprivate struct RESTImage: Decodable {
+private struct RESTImage: Decodable {
     let url: String
     let height: Int?
     let width: Int?
-    
+
     func toDomain() -> SpotifyImage {
         SpotifyImage(url: URL(string: url) ?? URL(fileURLWithPath: ""), width: width, height: height)
     }
 }
 
-fileprivate struct RESTArtist: Decodable {
+private struct RESTArtist: Decodable {
     let id: String
     let name: String
     let uri: String
@@ -151,7 +158,7 @@ fileprivate struct RESTArtist: Decodable {
     let images: [RESTImage]?
     let genres: [String]?
     let popularity: Int?
-    
+
     func toDomain() -> SpotifyArtist {
         SpotifyArtist(
             id: id,
@@ -165,7 +172,7 @@ fileprivate struct RESTArtist: Decodable {
     }
 }
 
-fileprivate struct RESTAlbum: Decodable {
+private struct RESTAlbum: Decodable {
     let id: String
     let name: String
     let uri: String
@@ -175,7 +182,7 @@ fileprivate struct RESTAlbum: Decodable {
     let images: [RESTImage]?
     let total_tracks: Int?
     let release_date: String?
-    
+
     func toDomain() -> SpotifyAlbum {
         SpotifyAlbum(
             id: id,
@@ -191,7 +198,7 @@ fileprivate struct RESTAlbum: Decodable {
     }
 }
 
-fileprivate struct RESTTrack: Decodable {
+private struct RESTTrack: Decodable {
     let id: String
     let name: String
     let uri: String
@@ -204,7 +211,8 @@ fileprivate struct RESTTrack: Decodable {
     let disc_number: Int?
     let track_number: Int?
     let is_local: Bool?
-    
+    let external_ids: [String: String]?
+
     func toDomain() -> SpotifyTrack {
         SpotifyTrack(
             id: id,
@@ -218,7 +226,8 @@ fileprivate struct RESTTrack: Decodable {
             isExplicit: explicit,
             discNumber: disc_number,
             trackNumber: track_number,
-            isLocal: is_local
+            isLocal: is_local,
+            externalIDs: external_ids
         )
     }
 }

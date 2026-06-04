@@ -1,324 +1,63 @@
 import Foundation
-import Testing
 @testable import SpotifyOAuth
 @testable import SpotifySDK
 @testable import SpotifySDKCore
+import Testing
 
 @Test func searchDesktopReturnsUrisAndPostsToPathfinder() async throws {
-	let responseBody = #"""
-{
-    "data": {
-        "searchV2": {
-            "tracksV2": {
-                "items": [
-                    {
-                        "item": {
-                            "data": {
-                                "id": "track-1",
-                                "name": "Say It Ain't So",
-                                "uri": "spotify:track:track-1",
-                                "duration": { "totalMilliseconds": 185000 },
-                                "contentRating": { "label": "NONE" },
-                                "trackNumber": 3,
-                                "trackMediaType": "AUDIO",
-                                "artists": {
-                                    "items": [
-                                        {
-                                            "profile": { "name": "Weezer" },
-                                            "uri": "spotify:artist:artist-1"
-                                        }
-                                    ]
-                                },
-                                "albumOfTrack": {
-                                    "id": "album-1",
-                                    "name": "Blue Album",
-                                    "uri": "spotify:album:album-1",
-                                    "coverArt": {
-                                        "sources": [
-                                            {
-                                                "height": 640,
-                                                "url": "https://images.example.com/album-1.jpg",
-                                                "width": 640
-                                            }
-                                        ]
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ],
-                "totalCount": 1
-            },
-            "albumsV2": {
-                "items": [
-                    {
-                        "data": {
-                            "id": "album-1",
-                            "name": "Blue Album",
-                            "uri": "spotify:album:album-1",
-                            "type": "ALBUM",
-                            "date": { "year": 1994 },
-                            "artists": {
-                                "items": [
-                                    {
-                                        "profile": { "name": "Weezer" },
-                                        "uri": "spotify:artist:artist-1"
-                                    }
-                                ]
-                            },
-                            "coverArt": {
-                                "sources": [
-                                    {
-                                        "height": 640,
-                                        "url": "https://images.example.com/album-1.jpg",
-                                        "width": 640
-                                    }
-                                ]
-                            }
-                        }
-                    }
-                ],
-                "totalCount": 1
-            },
-            "playlists": {
-                "items": [
-                    {
-                        "data": {
-                            "id": "playlist-1",
-                            "name": "Weezer Mix",
-                            "uri": "spotify:playlist:playlist-1",
-                            "description": "Weezer essentials",
-                            "ownerV2": {
+    let responseBody = #"""
+    {
+        "data": {
+            "searchV2": {
+                "tracksV2": {
+                    "items": [
+                        {
+                            "item": {
                                 "data": {
-                                    "name": "Spotify",
-                                    "uri": "spotify:user:spotify",
-                                    "username": "spotify"
-                                }
-                            },
-                            "images": {
-                                "items": [
-                                    {
-                                        "sources": [
+                                    "id": "track-1",
+                                    "name": "Say It Ain't So",
+                                    "uri": "spotify:track:track-1",
+                                    "duration": { "totalMilliseconds": 185000 },
+                                    "contentRating": { "label": "NONE" },
+                                    "trackNumber": 3,
+                                    "trackMediaType": "AUDIO",
+                                    "artists": {
+                                        "items": [
                                             {
-                                                "height": 640,
-                                                "url": "https://images.example.com/playlist-1.jpg",
-                                                "width": 640
+                                                "profile": { "name": "Weezer" },
+                                                "uri": "spotify:artist:artist-1"
                                             }
                                         ]
-                                    }
-                                ]
-                            }
-                        }
-                    }
-                ],
-                "totalCount": 1
-            },
-            "artists": {
-                "items": [
-                    {
-                        "data": {
-                            "id": "artist-1",
-                            "name": "Weezer",
-                            "uri": "spotify:artist:artist-1",
-                            "profile": { "name": "Weezer" },
-                            "visuals": {
-                                "avatarImage": {
-                                    "sources": [
-                                        {
-                                            "height": 640,
-                                            "url": "https://images.example.com/artist-1.jpg",
-                                            "width": 640
+                                    },
+                                    "albumOfTrack": {
+                                        "id": "album-1",
+                                        "name": "Blue Album",
+                                        "uri": "spotify:album:album-1",
+                                        "coverArt": {
+                                            "sources": [
+                                                {
+                                                    "height": 640,
+                                                    "url": "https://images.example.com/album-1.jpg",
+                                                    "width": 640
+                                                }
+                                            ]
                                         }
-                                    ]
+                                    }
                                 }
                             }
                         }
-                    }
-                ],
-                "totalCount": 1
-            }
-        }
-    }
-}
-"""#.data(using: .utf8)!
-
-	let transport = MockTransport(
-		responses: [
-			.init(
-				data: responseBody,
-				response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!)
-			)
-		]
-	)
-
-	let tokens = SpotifySessionTokens(
-		accessToken: SpotifyAccessToken(value: "pathfinder-access", expiresAt: Date().addingTimeInterval(3600)),
-		clientToken: SpotifyClientToken(value: "pathfinder-client-token"),
-		clientID: "client-id",
-		isAnonymous: true
-	)
-
-    let sdk = await MainActor.run {
-        SpotifySDK(
-            mode: .anonymous,
-            transport: transport,
-            tokenStore: InMemorySpotifyTokenStore(tokens: tokens)
-        )
-    }
-	let results = try await sdk.search.search("tyler, the creator", limit: 10, offset: 0, numberOfTopResults: 5)
-    let mode = await MainActor.run { sdk.mode }
-
-    #expect(mode == .anonymous)
-	#expect(results.trackURIs == ["spotify:track:track-1"])
-	#expect(results.albumURIs == ["spotify:album:album-1"])
-	#expect(results.playlistURIs == ["spotify:playlist:playlist-1"])
-	#expect(results.artistURIs == ["spotify:artist:artist-1"])
-
-	let request = await transport.recordedRequests().first
-	#expect(request?.httpMethod == "POST")
-	#expect(request?.url?.path == "/pathfinder/v2/query")
-	#expect(request?.value(forHTTPHeaderField: "App-Platform") == "WebPlayer")
-	#expect(request?.value(forHTTPHeaderField: "client-token") == "pathfinder-client-token")
-
-	let snapshot = try JSONDecoder().decode(SpotifyPathfinderQuerySnapshot.self, from: request?.httpBody ?? Data())
-	#expect(snapshot.operationName == "searchDesktop")
-	#expect(snapshot.variables.searchTerm == "tyler, the creator")
-	#expect(snapshot.variables.limit == 10)
-	#expect(snapshot.variables.offset == 0)
-	#expect(snapshot.variables.numberOfTopResults == 5)
-	#expect(snapshot.extensions.persistedQuery.sha256Hash == "8929d7a459f78787b6f0d557f14261faa4d5d8f6ca171cff5bb491ee239caa83")
-}
-
-@Test func searchSuggestionsReturnsUriHints() async throws {
-	let responseBody = #"""
-{
-    "data": {
-        "searchV2": {
-            "topResultsV2": {
-                "itemsV2": [
-                    {
-                        "item": {
-                            "__typename": "SearchAutoCompleteEntity",
+                    ],
+                    "totalCount": 1
+                },
+                "albumsV2": {
+                    "items": [
+                        {
                             "data": {
-                                "text": "tyler, the creator",
-                                "uri": "spotify:search:tyler+the+creator"
-                            }
-                        }
-                    },
-                    {
-                        "item": {
-                            "__typename": "ArtistResponseWrapper",
-                            "data": {
-                                "name": "Tyler, The Creator",
-                                "uri": "spotify:artist:4V8LLVI7PbaPR0K2TGSxFF",
-                                "profile": { "name": "Tyler, The Creator" }
-                            }
-                        }
-                    }
-                ]
-            }
-        }
-    }
-}
-"""#.data(using: .utf8)!
-
-	let transport = MockTransport(
-		responses: [
-			.init(
-				data: responseBody,
-				response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!)
-			)
-		]
-	)
-
-	let tokens = SpotifySessionTokens(
-		accessToken: SpotifyAccessToken(value: "pathfinder-access", expiresAt: Date().addingTimeInterval(3600)),
-		clientToken: SpotifyClientToken(value: "pathfinder-client-token"),
-		clientID: "client-id",
-		isAnonymous: true
-	)
-
-    let sdk = await MainActor.run {
-        SpotifySDK(
-            mode: .anonymous,
-            transport: transport,
-            tokenStore: InMemorySpotifyTokenStore(tokens: tokens)
-        )
-    }
-	let suggestions = try await sdk.search.searchSuggestions("tyler, the creator")
-
-	#expect(suggestions.count == 2)
-	#expect(suggestions.first?.title == "tyler, the creator")
-	#expect(suggestions.first?.uri == "spotify:search:tyler+the+creator")
-	#expect(suggestions.last?.title == "Tyler, The Creator")
-	#expect(suggestions.last?.uri == "spotify:artist:4V8LLVI7PbaPR0K2TGSxFF")
-
-	let request = await transport.recordedRequests().first
-	#expect(request?.httpMethod == "POST")
-	#expect(request?.url?.path == "/pathfinder/v2/query")
-
-	let snapshot = try JSONDecoder().decode(SpotifyPathfinderQuerySnapshot.self, from: request?.httpBody ?? Data())
-	#expect(snapshot.operationName == "searchSuggestions")
-	#expect(snapshot.variables.query == "tyler, the creator")
-	#expect(snapshot.variables.limit == 30)
-	#expect(snapshot.variables.offset == 0)
-	#expect(snapshot.variables.numberOfTopResults == 30)
-	#expect(snapshot.extensions.persistedQuery.sha256Hash == "9fe3ad78e43a1684b3a9fabc741c5928928d4d30d7d8fd7fd193c7ebb4a544f4")
-}
-
-@Test func fetchAlbumAndArtistUseCorrectPathfinderPayloads() async throws {
-    let albumResponseBody = #"""
-{
-    "data": {
-        "albumUnion": {
-            "__typename": "Album",
-            "id": "album-1",
-            "name": "Blue Album",
-            "uri": "spotify:album:album-1",
-            "type": "ALBUM",
-            "albumType": "album",
-            "date": { "year": 1994, "precision": "YEAR" },
-            "artists": {
-                "items": [
-                    {
-                        "id": "artist-1",
-                        "profile": { "name": "Weezer" },
-                        "uri": "spotify:artist:artist-1"
-                    }
-                ]
-            },
-            "coverArt": {
-                "sources": [
-                    {
-                        "height": 640,
-                        "url": "https://images.example.com/album-1.jpg",
-                        "width": 640
-                    }
-                ]
-            },
-            "tracksV2": {
-                "items": [
-                    {
-                        "data": {
-                            "__typename": "Track",
-                            "id": "track-1",
-                            "name": "My Name Is Jonas",
-                            "uri": "spotify:track:track-1",
-                            "duration": { "totalMilliseconds": 245000 },
-                            "contentRating": { "label": "NONE" },
-                            "trackNumber": 1,
-                            "trackMediaType": "AUDIO",
-                            "artists": {
-                                "items": [
-                                    {
-                                        "profile": { "name": "Weezer" },
-                                        "uri": "spotify:artist:artist-1"
-                                    }
-                                ]
-                            },
-                            "albumOfTrack": {
+                                "id": "album-1",
                                 "name": "Blue Album",
                                 "uri": "spotify:album:album-1",
+                                "type": "ALBUM",
+                                "date": { "year": 1994 },
                                 "artists": {
                                     "items": [
                                         {
@@ -338,52 +77,313 @@ import Testing
                                 }
                             }
                         }
-                    }
-                ],
-                "totalCount": 1,
-                "limit": 50,
-                "offset": 0
+                    ],
+                    "totalCount": 1
+                },
+                "playlists": {
+                    "items": [
+                        {
+                            "data": {
+                                "id": "playlist-1",
+                                "name": "Weezer Mix",
+                                "uri": "spotify:playlist:playlist-1",
+                                "description": "Weezer essentials",
+                                "ownerV2": {
+                                    "data": {
+                                        "name": "Spotify",
+                                        "uri": "spotify:user:spotify",
+                                        "username": "spotify"
+                                    }
+                                },
+                                "images": {
+                                    "items": [
+                                        {
+                                            "sources": [
+                                                {
+                                                    "height": 640,
+                                                    "url": "https://images.example.com/playlist-1.jpg",
+                                                    "width": 640
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    ],
+                    "totalCount": 1
+                },
+                "artists": {
+                    "items": [
+                        {
+                            "data": {
+                                "id": "artist-1",
+                                "name": "Weezer",
+                                "uri": "spotify:artist:artist-1",
+                                "profile": { "name": "Weezer" },
+                                "visuals": {
+                                    "avatarImage": {
+                                        "sources": [
+                                            {
+                                                "height": 640,
+                                                "url": "https://images.example.com/artist-1.jpg",
+                                                "width": 640
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "totalCount": 1
+                }
             }
         }
     }
+    """#.data(using: .utf8)!
+
+    let transport = try MockTransport(
+        responses: [
+            .init(
+                data: responseBody,
+                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: #require(URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")))
+            ),
+        ]
+    )
+
+    let tokens = SpotifySessionTokens(
+        accessToken: SpotifyAccessToken(value: "pathfinder-access", expiresAt: Date().addingTimeInterval(3600)),
+        clientToken: SpotifyClientToken(value: "pathfinder-client-token"),
+        clientID: "client-id",
+        isAnonymous: true
+    )
+
+    let sdk = await MainActor.run {
+        SpotifySDK(
+            mode: .anonymous,
+            transport: transport,
+            tokenStore: InMemorySpotifyTokenStore(tokens: tokens)
+        )
+    }
+    let results = try await sdk.search.search("tyler, the creator", limit: 10, offset: 0, numberOfTopResults: 5)
+    let mode = await MainActor.run { sdk.mode }
+
+    #expect(mode == .anonymous)
+    #expect(results.trackURIs == ["spotify:track:track-1"])
+    #expect(results.albumURIs == ["spotify:album:album-1"])
+    #expect(results.playlistURIs == ["spotify:playlist:playlist-1"])
+    #expect(results.artistURIs == ["spotify:artist:artist-1"])
+
+    let request = await transport.recordedRequests().first
+    #expect(request?.httpMethod == "POST")
+    #expect(request?.url?.path == "/pathfinder/v2/query")
+    #expect(request?.value(forHTTPHeaderField: "App-Platform") == "WebPlayer")
+    #expect(request?.value(forHTTPHeaderField: "client-token") == "pathfinder-client-token")
+
+    let snapshot = try JSONDecoder().decode(SpotifyPathfinderQuerySnapshot.self, from: request?.httpBody ?? Data())
+    #expect(snapshot.operationName == "searchDesktop")
+    #expect(snapshot.variables.searchTerm == "tyler, the creator")
+    #expect(snapshot.variables.limit == 10)
+    #expect(snapshot.variables.offset == 0)
+    #expect(snapshot.variables.numberOfTopResults == 5)
+    #expect(snapshot.extensions.persistedQuery.sha256Hash == "8929d7a459f78787b6f0d557f14261faa4d5d8f6ca171cff5bb491ee239caa83")
 }
-"""#.data(using: .utf8)!
-    let artistResponseBody = #"""
-{
-    "data": {
-        "artistUnion": {
-            "__typename": "Artist",
-            "id": "artist-1",
-            "name": "Weezer",
-            "uri": "spotify:artist:artist-1",
-            "profile": { "name": "Weezer" },
-            "visuals": {
-                "avatarImage": {
-                    "sources": [
+
+@Test func searchSuggestionsReturnsUriHints() async throws {
+    let responseBody = #"""
+    {
+        "data": {
+            "searchV2": {
+                "topResultsV2": {
+                    "itemsV2": [
                         {
-                            "height": 640,
-                            "url": "https://images.example.com/artist-1.jpg",
-                            "width": 640
+                            "item": {
+                                "__typename": "SearchAutoCompleteEntity",
+                                "data": {
+                                    "text": "tyler, the creator",
+                                    "uri": "spotify:search:tyler+the+creator"
+                                }
+                            }
+                        },
+                        {
+                            "item": {
+                                "__typename": "ArtistResponseWrapper",
+                                "data": {
+                                    "name": "Tyler, The Creator",
+                                    "uri": "spotify:artist:4V8LLVI7PbaPR0K2TGSxFF",
+                                    "profile": { "name": "Tyler, The Creator" }
+                                }
+                            }
                         }
                     ]
                 }
-            },
-            "genres": ["alternative rock"],
-            "popularity": 80
+            }
         }
     }
+    """#.data(using: .utf8)!
+
+    let transport = try MockTransport(
+        responses: [
+            .init(
+                data: responseBody,
+                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: #require(URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")))
+            ),
+        ]
+    )
+
+    let tokens = SpotifySessionTokens(
+        accessToken: SpotifyAccessToken(value: "pathfinder-access", expiresAt: Date().addingTimeInterval(3600)),
+        clientToken: SpotifyClientToken(value: "pathfinder-client-token"),
+        clientID: "client-id",
+        isAnonymous: true
+    )
+
+    let sdk = await MainActor.run {
+        SpotifySDK(
+            mode: .anonymous,
+            transport: transport,
+            tokenStore: InMemorySpotifyTokenStore(tokens: tokens)
+        )
+    }
+    let suggestions = try await sdk.search.searchSuggestions("tyler, the creator")
+
+    #expect(suggestions.count == 2)
+    #expect(suggestions.first?.title == "tyler, the creator")
+    #expect(suggestions.first?.uri == "spotify:search:tyler+the+creator")
+    #expect(suggestions.last?.title == "Tyler, The Creator")
+    #expect(suggestions.last?.uri == "spotify:artist:4V8LLVI7PbaPR0K2TGSxFF")
+
+    let request = await transport.recordedRequests().first
+    #expect(request?.httpMethod == "POST")
+    #expect(request?.url?.path == "/pathfinder/v2/query")
+
+    let snapshot = try JSONDecoder().decode(SpotifyPathfinderQuerySnapshot.self, from: request?.httpBody ?? Data())
+    #expect(snapshot.operationName == "searchSuggestions")
+    #expect(snapshot.variables.query == "tyler, the creator")
+    #expect(snapshot.variables.limit == 30)
+    #expect(snapshot.variables.offset == 0)
+    #expect(snapshot.variables.numberOfTopResults == 30)
+    #expect(snapshot.extensions.persistedQuery.sha256Hash == "9fe3ad78e43a1684b3a9fabc741c5928928d4d30d7d8fd7fd193c7ebb4a544f4")
 }
-"""#.data(using: .utf8)!
-    let transport = MockTransport(
+
+@Test func fetchAlbumAndArtistUseCorrectPathfinderPayloads() async throws {
+    let albumResponseBody = #"""
+    {
+        "data": {
+            "albumUnion": {
+                "__typename": "Album",
+                "id": "album-1",
+                "name": "Blue Album",
+                "uri": "spotify:album:album-1",
+                "type": "ALBUM",
+                "albumType": "album",
+                "date": { "year": 1994, "precision": "YEAR" },
+                "artists": {
+                    "items": [
+                        {
+                            "id": "artist-1",
+                            "profile": { "name": "Weezer" },
+                            "uri": "spotify:artist:artist-1"
+                        }
+                    ]
+                },
+                "coverArt": {
+                    "sources": [
+                        {
+                            "height": 640,
+                            "url": "https://images.example.com/album-1.jpg",
+                            "width": 640
+                        }
+                    ]
+                },
+                "tracksV2": {
+                    "items": [
+                        {
+                            "data": {
+                                "__typename": "Track",
+                                "id": "track-1",
+                                "name": "My Name Is Jonas",
+                                "uri": "spotify:track:track-1",
+                                "duration": { "totalMilliseconds": 245000 },
+                                "contentRating": { "label": "NONE" },
+                                "trackNumber": 1,
+                                "trackMediaType": "AUDIO",
+                                "artists": {
+                                    "items": [
+                                        {
+                                            "profile": { "name": "Weezer" },
+                                            "uri": "spotify:artist:artist-1"
+                                        }
+                                    ]
+                                },
+                                "albumOfTrack": {
+                                    "name": "Blue Album",
+                                    "uri": "spotify:album:album-1",
+                                    "artists": {
+                                        "items": [
+                                            {
+                                                "profile": { "name": "Weezer" },
+                                                "uri": "spotify:artist:artist-1"
+                                            }
+                                        ]
+                                    },
+                                    "coverArt": {
+                                        "sources": [
+                                            {
+                                                "height": 640,
+                                                "url": "https://images.example.com/album-1.jpg",
+                                                "width": 640
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "totalCount": 1,
+                    "limit": 50,
+                    "offset": 0
+                }
+            }
+        }
+    }
+    """#.data(using: .utf8)!
+    let artistResponseBody = #"""
+    {
+        "data": {
+            "artistUnion": {
+                "__typename": "Artist",
+                "id": "artist-1",
+                "name": "Weezer",
+                "uri": "spotify:artist:artist-1",
+                "profile": { "name": "Weezer" },
+                "visuals": {
+                    "avatarImage": {
+                        "sources": [
+                            {
+                                "height": 640,
+                                "url": "https://images.example.com/artist-1.jpg",
+                                "width": 640
+                            }
+                        ]
+                    }
+                },
+                "genres": ["alternative rock"],
+                "popularity": 80
+            }
+        }
+    }
+    """#.data(using: .utf8)!
+    let transport = try MockTransport(
         responses: [
             .init(
                 data: albumResponseBody,
-                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!)
+                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: #require(URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")))
             ),
             .init(
                 data: artistResponseBody,
-                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!)
-            )
+                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: #require(URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")))
+            ),
         ]
     )
 
@@ -435,33 +435,33 @@ import Testing
 
 @Test func fetchHomeAndLibraryDecodeDynamicDocuments() async throws {
     let homeResponseBody = #"""
-{
-    "data": {
-        "section": "home",
-        "count": 3
+    {
+        "data": {
+            "section": "home",
+            "count": 3
+        }
     }
-}
-"""#.data(using: .utf8)!
+    """#.data(using: .utf8)!
 
     let libraryResponseBody = #"""
-{
-    "data": {
-        "message": "library",
-        "folders": ["Playlists"]
+    {
+        "data": {
+            "message": "library",
+            "folders": ["Playlists"]
+        }
     }
-}
-"""#.data(using: .utf8)!
+    """#.data(using: .utf8)!
 
-    let transport = MockTransport(
+    let transport = try MockTransport(
         responses: [
             .init(
                 data: homeResponseBody,
-                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!)
+                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: #require(URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")))
             ),
             .init(
                 data: libraryResponseBody,
-                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!)
-            )
+                response: SpotifyHTTPResponse(statusCode: 200, headers: [:], url: #require(URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")))
+            ),
         ]
     )
 
@@ -516,13 +516,13 @@ import Testing
 }
 
 private struct SpotifyPathfinderQuerySnapshot: Decodable {
-	let operationName: String
-	let variables: Variables
-	let extensions: Extensions
+    let operationName: String
+    let variables: Variables
+    let extensions: Extensions
 
-	struct Variables: Decodable {
-		let searchTerm: String?
-		let query: String?
+    struct Variables: Decodable {
+        let searchTerm: String?
+        let query: String?
         let uri: String?
         let locale: String?
         let preReleaseV2: Bool?
@@ -535,54 +535,54 @@ private struct SpotifyPathfinderQuerySnapshot: Decodable {
         let order: String?
         let textFilter: String?
         let features: [String]?
-		let limit: Int?
-		let offset: Int?
-		let numberOfTopResults: Int?
-		let includeAudiobooks: Bool?
-		let includeArtistHasConcertsField: Bool?
-		let includePreReleases: Bool?
-		let includeAuthors: Bool?
-		let includeEpisodeContentRatingsV2: Bool?
+        let limit: Int?
+        let offset: Int?
+        let numberOfTopResults: Int?
+        let includeAudiobooks: Bool?
+        let includeArtistHasConcertsField: Bool?
+        let includePreReleases: Bool?
+        let includeAuthors: Bool?
+        let includeEpisodeContentRatingsV2: Bool?
         let flatten: Bool?
         let expandedFolders: [String]?
         let folderUri: String?
         let includeFoldersWhenFlattening: Bool?
-	}
+    }
 
-	struct Extensions: Decodable {
-		let persistedQuery: PersistedQuery
-	}
+    struct Extensions: Decodable {
+        let persistedQuery: PersistedQuery
+    }
 
-	struct PersistedQuery: Decodable {
-		let version: Int
-		let sha256Hash: String
+    struct PersistedQuery: Decodable {
+        let version: Int
+        let sha256Hash: String
     }
 }
 
 private actor MockTransport: SpotifyTransport {
-	struct Response: Sendable {
-		let data: Data
-		let response: SpotifyHTTPResponse
-	}
+    struct Response {
+        let data: Data
+        let response: SpotifyHTTPResponse
+    }
 
-	private var responses: [Response]
-	private var requests: [URLRequest] = []
+    private var responses: [Response]
+    private var requests: [URLRequest] = []
 
-	init(responses: [Response]) {
-		self.responses = responses
-	}
+    init(responses: [Response]) {
+        self.responses = responses
+    }
 
-	func send(_ request: URLRequest) async throws -> (Data, SpotifyHTTPResponse) {
-		requests.append(request)
-		guard !responses.isEmpty else {
-			throw SpotifySDKError.invalidResponse
-		}
+    func send(_ request: URLRequest) async throws -> (Data, SpotifyHTTPResponse) {
+        requests.append(request)
+        guard !responses.isEmpty else {
+            throw SpotifySDKError.invalidResponse
+        }
 
         let response = responses.removeFirst()
         return (response.data, response.response)
-	}
+    }
 
-	func recordedRequests() -> [URLRequest] {
-		requests
-	}
+    func recordedRequests() -> [URLRequest] {
+        requests
+    }
 }

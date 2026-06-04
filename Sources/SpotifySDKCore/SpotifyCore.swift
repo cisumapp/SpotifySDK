@@ -151,12 +151,12 @@ public extension SpotifyPathfinderOperation {
         operationName: "getArtist",
         sha256Hash: "da983e813cbf2b6b5536d713c77d0187e1a3bcda6f8cd5b682e01cd18610ea09"
     )
-    
+
     static let fetchPlaylistContents = SpotifyPathfinderOperation(
         operationName: "fetchPlaylist",
-        sha256Hash: "a65e12194ed5fc443a1cdebed5fabe33ca5b07b987185d63c72483867ad13cb4"
+        sha256Hash: "bb67e0af06e8d6f52b531f97468ee4acd44cd0f82b988e15c2ea47b1148efc77"
     )
-    
+
     static let queryArtistOverview = SpotifyPathfinderOperation(
         operationName: "queryArtistOverview",
         sha256Hash: "7f86ff63e38c24973a2842b672abe44c910c1973978dc8a4a0cb648edef34527"
@@ -174,20 +174,20 @@ public enum SpotifySDKError: Error, LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .missingConfiguration(let message):
-            return message
+        case let .missingConfiguration(message):
+            message
         case .invalidResponse:
-            return "The server returned an invalid response."
-        case .unauthorized(let message):
-            return message
-        case .decodingFailed(let message):
-            return message
-        case .transportFailed(let message):
-            return message
+            "The server returned an invalid response."
+        case let .unauthorized(message):
+            message
+        case let .decodingFailed(message):
+            message
+        case let .transportFailed(message):
+            message
         case .tokenExpired:
-            return "The cached token expired."
-        case .unsupportedMode(let message):
-            return message
+            "The cached token expired."
+        case let .unsupportedMode(message):
+            message
         }
     }
 }

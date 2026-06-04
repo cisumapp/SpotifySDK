@@ -97,11 +97,12 @@ struct PathfinderTrackData: Decodable {
     let albumOfTrack: PathfinderAlbumOfTrack?
     let mediaType: String?
     let trackMediaType: String?
+    let externalIds: PathfinderExternalIds?
 
     private enum CodingKeys: String, CodingKey {
         case typename = "__typename"
         case id, name, uri, duration, trackDuration, discNumber, trackNumber
-        case playcount, contentRating, artists, albumOfTrack, mediaType, trackMediaType
+        case playcount, contentRating, artists, albumOfTrack, mediaType, trackMediaType, externalIds
     }
 
     var isPlayableContent: Bool {
@@ -129,9 +130,30 @@ struct PathfinderTrackData: Decodable {
             isExplicit: contentRating.map { $0.label == "EXPLICIT" },
             discNumber: discNumber,
             trackNumber: trackNumber,
-            isLocal: (mediaType ?? trackMediaType) == "AUDIO" ? false : nil
+            isLocal: (mediaType ?? trackMediaType) == "AUDIO" ? false : nil,
+            externalIDs: externalIds?.toDomain()
         )
     }
+}
+
+struct PathfinderExternalIds: Decodable {
+    let items: [PathfinderExternalIdItem]?
+
+    func toDomain() -> [String: String]? {
+        guard let items, !items.isEmpty else { return nil }
+        var dict: [String: String] = [:]
+        for item in items {
+            if let type = item.type?.lowercased(), let id = item.id {
+                dict[type] = id
+            }
+        }
+        return dict.isEmpty ? nil : dict
+    }
+}
+
+struct PathfinderExternalIdItem: Decodable {
+    let type: String?
+    let id: String?
 }
 
 struct PathfinderDuration: Decodable {
@@ -222,7 +244,7 @@ struct PathfinderOwnerV2: Decodable {
     let data: PathfinderOwnerData?
 
     func toDomain() -> SpotifyPlaylistOwner? {
-        guard let data = data else { return nil }
+        guard let data else { return nil }
         let id = spotifyPathfinderExtractID(from: data.uri ?? "")
         return SpotifyPlaylistOwner(
             id: id,
@@ -248,7 +270,8 @@ struct PathfinderImageItem: Decodable {
     func toDomain() -> SpotifyImage? {
         guard let source = sources.first,
               let urlString = source.url,
-              let url = URL(string: urlString) else {
+              let url = URL(string: urlString)
+        else {
             return nil
         }
 
@@ -282,6 +305,7 @@ struct PathfinderTrackUnion: Decodable {
     let previews: PathfinderTrackPreviews?
     let albumOfTrack: PathfinderTrackAlbumOfTrack?
     let firstArtist: PathfinderTrackArtistCollection?
+    let externalIds: PathfinderExternalIds?
 
     private enum CodingKeys: String, CodingKey {
         case typename = "__typename"
@@ -295,6 +319,7 @@ struct PathfinderTrackUnion: Decodable {
         case previews
         case albumOfTrack
         case firstArtist
+        case externalIds
     }
 
     func toDomain() -> SpotifyTrack {
@@ -313,7 +338,8 @@ struct PathfinderTrackUnion: Decodable {
             isExplicit: contentRating.map { $0.label == "EXPLICIT" },
             discNumber: nil,
             trackNumber: trackNumber,
-            isLocal: mediaType == "AUDIO" ? false : nil
+            isLocal: mediaType == "AUDIO" ? false : nil,
+            externalIDs: externalIds?.toDomain()
         )
     }
 }
@@ -410,7 +436,7 @@ struct PathfinderTrackAvatarImage: Decodable {
 }
 
 private func normalizedPlaylistName(_ name: String?) -> String {
-    return name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 }
 
 private func spotifyPathfinderExtractID(from uri: String) -> String {

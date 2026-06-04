@@ -1,6 +1,6 @@
+import SpotifySDKCore
 import SwiftUI
 import WebKit
-import SpotifySDKCore
 
 #if os(macOS)
 public typealias PlatformViewRepresentable = NSViewRepresentable
@@ -25,9 +25,9 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
     private var startURL: URL {
         switch mode {
         case .authenticated:
-            return URL(string: "https://accounts.spotify.com/en/login?continue=https://open.spotify.com/")!
+            URL(string: "https://accounts.spotify.com/en/login?continue=https://open.spotify.com/")!
         case .anonymous:
-            return URL(string: "https://open.spotify.com/")!
+            URL(string: "https://open.spotify.com/")!
         }
     }
 
@@ -38,13 +38,13 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
         context.coordinator.makeWebView(with: startURL)
     }
 
-    public func updateNSView(_ nsView: WKWebView, context: Context) {}
+    public func updateNSView(_: WKWebView, context _: Context) {}
     #else
     public func makeUIView(context: Context) -> WKWebView {
         context.coordinator.makeWebView(with: startURL)
     }
 
-    public func updateUIView(_ uiView: WKWebView, context: Context) {}
+    public func updateUIView(_: WKWebView, context _: Context) {}
     #endif
 
     public func makeCoordinator() -> Coordinator {
@@ -63,7 +63,7 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
         private var extractedClientToken: String?
         private var extractedClientID: String?
         private var extractedWebPlayerCookie: String?
-        
+
         private var hasUpgradedToken = false
 
         init(mode: SpotifyAuthMode, onTokensExtracted: @escaping (SpotifySessionTokens) -> Void) {
@@ -106,25 +106,36 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
 
         public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
             if let scheme = navigationAction.request.url?.scheme?.lowercased(),
-               scheme != "http" && scheme != "https" && scheme != "about" {
-                print("🟡 [SpotifyOAuth] Blocked non-HTTP scheme navigation: \\(scheme)")
+               scheme != "http", scheme != "https", scheme != "about"
+            {
+                print("🟡 [SpotifyOAuth] Blocked non-HTTP scheme navigation: \(scheme)")
                 decisionHandler(.cancel)
                 return
             }
+
+            // Trap Universal Links inside the WKWebView by cancelling user-initiated
+            // navigations and reloading them programmatically.
+            if navigationAction.navigationType == .linkActivated {
+                decisionHandler(.cancel)
+                webView.load(navigationAction.request)
+                return
+            }
+
             decisionHandler(.allow)
         }
 
-        public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        public func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
             captureWebPlayerCookie(from: webView)
         }
 
         // MARK: - WKScriptMessageHandler
 
-        public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        public func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "spotifyTokenHandler",
                   let body = message.body as? [String: Any],
                   let type = body["type"] as? String,
-                  let payload = body["payload"] as? [String: Any] else {
+                  let payload = body["payload"] as? [String: Any]
+            else {
                 return
             }
 
@@ -132,31 +143,32 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
             case "ACCESS_TOKEN":
                 if let token = payload["accessToken"] as? String ?? payload["access_token"] as? String {
                     // Update current state
-                    self.extractedAccessToken = token
+                    extractedAccessToken = token
 
                     if let expirySeconds = payload["expiresIn"] as? Double {
-                        self.extractedAccessTokenExpiry = Date().addingTimeInterval(expirySeconds)
+                        extractedAccessTokenExpiry = Date().addingTimeInterval(expirySeconds)
                     } else if let expiryMs = payload["accessTokenExpirationTimestampMs"] as? Double {
-                        self.extractedAccessTokenExpiry = Date(timeIntervalSince1970: expiryMs / 1000)
+                        extractedAccessTokenExpiry = Date(timeIntervalSince1970: expiryMs / 1000)
                     }
 
                     if let clientID = payload["clientId"] as? String ?? payload["client_id"] as? String {
-                        self.extractedClientID = clientID
+                        extractedClientID = clientID
                     }
-                    
+
                     // If we got this via the upgraded fetch, mark it
                     if payload["isUpgraded"] as? Bool == true {
-                        self.hasUpgradedToken = true
+                        hasUpgradedToken = true
                     }
-                    
+
                     deliverCurrentTokens()
                 }
 
             case "CLIENT_TOKEN":
                 if let grantedToken = payload["granted_token"] as? [String: Any],
-                   let token = grantedToken["token"] as? String {
-                    self.extractedClientToken = token
-                    
+                   let token = grantedToken["token"] as? String
+                {
+                    extractedClientToken = token
+
                     // Immediately trigger access token upgrade via TOTP (Crucial for Pathfinder)
                     Task {
                         let totpSource = SpotifyLiveTOTPSource()

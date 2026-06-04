@@ -155,7 +155,7 @@ setInterval(() => {
 }, 2000);
 """
 
-/// WKContentRuleList JSON to block images, CSS, fonts, and media during extraction.
+// WKContentRuleList JSON to block images, CSS, fonts, and media during extraction.
 // package let spotifyContentBlockRules = """
 // [{
 //     "trigger": { "url-filter": ".*", "resource-type": ["image", "style-sheet", "font", "media"] },

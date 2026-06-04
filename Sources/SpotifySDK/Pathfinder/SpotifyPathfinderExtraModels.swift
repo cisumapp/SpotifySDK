@@ -41,7 +41,7 @@ public enum SpotifyJSONValue: Sendable, Hashable, Decodable {
         if var unkeyedContainer = try? decoder.unkeyedContainer() {
             var values: [SpotifyJSONValue] = []
             while !unkeyedContainer.isAtEnd {
-                values.append(try unkeyedContainer.decode(SpotifyJSONValue.self))
+                try values.append(unkeyedContainer.decode(SpotifyJSONValue.self))
             }
             self = .array(values)
             return
@@ -73,23 +73,23 @@ public enum SpotifyJSONValue: Sendable, Hashable, Decodable {
 
     public var intValue: Int? {
         switch self {
-        case .int(let value):
-            return value
-        case .double(let value):
-            return Int(value)
+        case let .int(value):
+            value
+        case let .double(value):
+            Int(value)
         default:
-            return nil
+            nil
         }
     }
 
     public var doubleValue: Double? {
         switch self {
-        case .double(let value):
-            return value
-        case .int(let value):
-            return Double(value)
+        case let .double(value):
+            value
+        case let .int(value):
+            Double(value)
         default:
-            return nil
+            nil
         }
     }
 

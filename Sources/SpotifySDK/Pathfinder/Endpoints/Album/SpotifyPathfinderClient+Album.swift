@@ -1,8 +1,8 @@
 import Foundation
 import SpotifySDKCore
 
-extension SpotifyPathfinderClient {
-    public func fetchAlbum(
+public extension SpotifyPathfinderClient {
+    func fetchAlbum(
         id: String,
         offset: Int = 0,
         limit: Int = 50
@@ -10,7 +10,7 @@ extension SpotifyPathfinderClient {
         try await fetchAlbum(uri: spotifyPathfinderURI(kind: "album", value: id), offset: offset, limit: limit)
     }
 
-    public func fetchAlbum(
+    func fetchAlbum(
         uri: String,
         offset: Int = 0,
         limit: Int = 50
@@ -19,7 +19,7 @@ extension SpotifyPathfinderClient {
             "uri": uri,
             "locale": "",
             "offset": offset,
-            "limit": limit
+            "limit": limit,
         ]
 
         let data = try await performQuery(operation: .getAlbum, variables: variables)

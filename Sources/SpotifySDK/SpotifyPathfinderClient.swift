@@ -2,7 +2,7 @@ import Foundation
 import SpotifySDKCore
 
 public actor SpotifyPathfinderClient {
-    private let auth: SpotifyAuthService
+    let auth: SpotifyAuthService
     private let transport: any SpotifyTransport
     private let baseURL: URL
 
@@ -27,7 +27,7 @@ public actor SpotifyPathfinderClient {
         return try await performQuery(tokens: tokens, operation: operation, variables: variables)
     }
 
-    private func performQuery(
+    func performQuery(
         tokens: SpotifySessionTokens,
         operation: SpotifyPathfinderOperation,
         variables: [String: Any]
@@ -38,9 +38,9 @@ public actor SpotifyPathfinderClient {
             "extensions": [
                 "persistedQuery": [
                     "version": 1,
-                    "sha256Hash": operation.sha256Hash
-                ]
-            ]
+                    "sha256Hash": operation.sha256Hash,
+                ],
+            ],
         ]
 
         let body = try JSONSerialization.data(withJSONObject: payload, options: [])
@@ -50,7 +50,7 @@ public actor SpotifyPathfinderClient {
             "App-Platform": "WebPlayer",
             "User-Agent": Self.defaultUserAgent,
             "Accept": "application/json",
-            "Content-Type": "application/json;charset=UTF-8"
+            "Content-Type": "application/json;charset=UTF-8",
         ]
 
         // Ensure client-token is lowercase as per working Daagify implementation
@@ -87,7 +87,7 @@ public actor SpotifyPathfinderClient {
     }
 
     nonisolated func decodeResponse<T: Decodable>(
-        _ type: T.Type,
+        _: T.Type,
         from data: Data,
         context: String
     ) throws -> T {
@@ -103,49 +103,9 @@ public actor SpotifyPathfinderClient {
     }
 
     // MARK: - Internal Helpers
-    
+
     func spotifyPathfinderURI(kind: String, value: String) -> String {
         let prefix = "spotify:\(kind):"
         return value.hasPrefix(prefix) ? value : "\(prefix)\(value)"
-    }
-        let prefix = "spotify:\(kind):"
-        return value.hasPrefix(prefix) ? value : "\(prefix)\(value)"
-    }
-
-    public func search(
-        _ searchText: String,
-        limit: Int = 10,
-        offset: Int = 0,
-        numberOfTopResults: Int = 5,
-        includeAudiobooks: Bool = true,
-        includeArtistHasConcertsField: Bool = false,
-        includePreReleases: Bool = true,
-        includeAuthors: Bool = false,
-        includeEpisodeContentRatingsV2: Bool = false
-    ) async throws -> SpotifySearchResults {
-        let variables: [String: Any] = [
-            "searchTerm": searchText,
-            "offset": offset,
-            "limit": limit,
-            "numberOfTopResults": numberOfTopResults,
-            "includeAudiobooks": includeAudiobooks,
-            "includeArtistHasConcertsField": includeArtistHasConcertsField,
-            "includePreReleases": includePreReleases,
-            "includeAuthors": includeAuthors,
-            "includeEpisodeContentRatingsV2": includeEpisodeContentRatingsV2
-        ]
-
-        let data = try await self.performQuery(operation: SpotifyPathfinderOperation.search, variables: variables)
-        let response = try decodeResponse(PathfinderSearchResponse.self, from: data, context: "search '\(searchText)'")
-        return response.toDomain()
-    }
-
-    public func fetchTrack(uri: String) async throws -> SpotifyTrack {
-        let data = try await performQuery(operation: SpotifyPathfinderOperation.getTrack, variables: ["uri": uri])
-        let response = try decodeResponse(PathfinderTrackResponse.self, from: data, context: "track '\(uri)'")
-        guard let track = response.toDomain() else {
-            throw SpotifySDKError.invalidResponse
-        }
-        return track
     }
 }

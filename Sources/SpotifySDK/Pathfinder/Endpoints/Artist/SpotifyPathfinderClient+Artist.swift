@@ -1,8 +1,8 @@
 import Foundation
 import SpotifySDKCore
 
-extension SpotifyPathfinderClient {
-    public func fetchArtist(
+public extension SpotifyPathfinderClient {
+    func fetchArtist(
         id: String,
         locale: String = "",
         preReleaseV2: Bool = false
@@ -10,7 +10,7 @@ extension SpotifyPathfinderClient {
         try await fetchArtist(uri: spotifyPathfinderURI(kind: "artist", value: id), locale: locale, preReleaseV2: preReleaseV2)
     }
 
-    public func fetchArtist(
+    func fetchArtist(
         uri: String,
         locale: String = "",
         preReleaseV2: Bool = false
@@ -18,7 +18,7 @@ extension SpotifyPathfinderClient {
         let variables: [String: Any] = [
             "uri": uri,
             "locale": locale,
-            "preReleaseV2": preReleaseV2
+            "preReleaseV2": preReleaseV2,
         ]
 
         let data = try await performQuery(operation: .getArtist, variables: variables)
@@ -31,14 +31,14 @@ extension SpotifyPathfinderClient {
         return artist
     }
 
-    public func fetchArtistOverview(
+    func fetchArtistOverview(
         uri: String,
         locale: String = ""
     ) async throws -> SpotifyArtistOverview {
         let variables: [String: Any] = [
             "uri": uri,
             "locale": locale,
-            "includePreReleases": false
+            "includePreReleases": false,
         ]
 
         let data = try await performQuery(operation: .queryArtistOverview, variables: variables)
@@ -47,12 +47,12 @@ extension SpotifyPathfinderClient {
         guard let union = response.data?.artistUnion else {
             throw SpotifySDKError.invalidResponse
         }
-        
+
         // Use an empty tracks list if track mapping fails, we can flesh out the PathfinderTrack -> SpotifyTrack mapper properly if needed
         let topTracks = union.relatedContent?.topTracks?.items?.compactMap { item -> SpotifyTrack? in
             item.track?.toDomain()
         } ?? []
-        
+
         let relatedArtists = union.relatedContent?.relatedArtists?.items?.compactMap { $0.toDomain() } ?? []
 
         return SpotifyArtistOverview(

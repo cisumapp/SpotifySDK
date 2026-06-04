@@ -12,7 +12,7 @@ public struct SpotifyHTTPResponse: Sendable, Hashable {
     }
 
     public var isSuccess: Bool {
-        (200...299).contains(statusCode)
+        (200 ... 299).contains(statusCode)
     }
 }
 

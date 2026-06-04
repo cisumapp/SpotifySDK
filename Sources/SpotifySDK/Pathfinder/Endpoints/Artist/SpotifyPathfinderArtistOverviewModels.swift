@@ -44,7 +44,7 @@ struct RelatedArtistItem: Decodable {
     let uri: String?
     let profile: ArtistProfile?
     let visuals: ArtistVisuals?
-    
+
     func toDomain() -> SpotifyArtist {
         let name = profile?.biography?.text ?? "" // or name if we had it
         // Since we don't have name mapped from the bare profile, we fallback

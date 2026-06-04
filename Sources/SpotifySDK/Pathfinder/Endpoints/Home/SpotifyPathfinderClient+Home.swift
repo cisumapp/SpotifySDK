@@ -1,8 +1,8 @@
 import Foundation
 import SpotifySDKCore
 
-extension SpotifyPathfinderClient {
-    public func fetchHome(
+public extension SpotifyPathfinderClient {
+    func fetchHome(
         timeZoneIdentifier: String = TimeZone.current.identifier,
         homeEndUserIntegration: String = "INTEGRATION_WEB_PLAYER",
         facet: String = "",
@@ -20,7 +20,7 @@ extension SpotifyPathfinderClient {
             "sp_t": webPlayerCookie,
             "facet": facet,
             "sectionItemsLimit": sectionItemsLimit,
-            "includeEpisodeContentRatingsV2": includeEpisodeContentRatingsV2
+            "includeEpisodeContentRatingsV2": includeEpisodeContentRatingsV2,
         ]
 
         let data = try await performQuery(tokens: tokens, operation: .home, variables: variables)
