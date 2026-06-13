@@ -49,7 +49,7 @@ public actor SpotifyRESTClient {
             if status == 429 {
                 // Rate limited
                 let retryAfter = Int(response.headers["Retry-After"] ?? "0") ?? 60
-                Logger.log("REST API Rate Limited on \(path). Retry after \(retryAfter)s.")
+                SpotifyLog.debug("REST API Rate Limited on \(path). Retry after \(retryAfter)s.")
                 // For a robust implementation, the caller can catch this and handle cooldowns.
                 throw SpotifySDKError.transportFailed("Rate limited. Retry after \(retryAfter)s.")
             } else if status == 401 {
@@ -71,7 +71,7 @@ public actor SpotifyRESTClient {
             let decoder = JSONDecoder()
             return try decoder.decode(T.self, from: data)
         } catch {
-            Logger.log("🔴 [SpotifyREST] Decoding failed for \(context). Error: \(error)")
+            SpotifyLog.debug(" [SpotifyREST] Decoding failed for \(context). Error: \(error)")
             throw error
         }
     }

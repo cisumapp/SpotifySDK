@@ -200,7 +200,7 @@ struct SpotifyLibraryV3ItemData: Decodable {
         let uriValue = uri ?? ""
         let nameValue = name ?? uriValue
 
-        Logger.log("SpotifyLibraryV3ItemData: Decoded playlist summary. Name: '\(nameValue)', Typename: '\(typename ?? "nil")', URI: \(uriValue)")
+        SpotifyLog.debug("SpotifyLibraryV3ItemData: Decoded playlist summary. Name: '\(nameValue)', Typename: '\(typename ?? "nil")', URI: \(uriValue)")
 
         return SpotifyLibraryPlaylistSummary(
             uri: uriValue,
@@ -373,7 +373,7 @@ struct SpotifyUserLibraryTrackResponse: Decodable {
 
     func toDomain() -> SpotifyLikedSongEntry? {
         guard let trackData = track?.data else {
-            Logger.log("SpotifyUserLibraryTrackResponse: Missing track data for item")
+            SpotifyLog.debug("SpotifyUserLibraryTrackResponse: Missing track data for item")
             return nil
         }
 

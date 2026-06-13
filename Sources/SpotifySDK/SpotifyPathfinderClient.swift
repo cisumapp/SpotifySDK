@@ -65,12 +65,12 @@ public actor SpotifyPathfinderClient {
             body: body
         )
 
-        Logger.log("Pathfinder: Sending query '\(operation.operationName)'")
+        SpotifyLog.debug("Pathfinder: Sending query '\(operation.operationName)'")
         let (data, response) = try await transport.send(request.urlRequest())
 
         guard response.isSuccess else {
             let status = response.statusCode
-            Logger.log("Pathfinder: Query '\(operation.operationName)' failed with status \(status)")
+            SpotifyLog.debug("Pathfinder: Query '\(operation.operationName)' failed with status \(status)")
             if status == 401 {
                 throw SpotifySDKError.transportFailed(
                     "Pathfinder query '\(operation.operationName)' returned HTTP 401. This indicates the Authorization token (Bearer...) was rejected."
@@ -82,7 +82,7 @@ public actor SpotifyPathfinderClient {
             }
         }
 
-        Logger.log("Pathfinder: Query '\(operation.operationName)' succeeded (\(data.count) bytes)")
+        SpotifyLog.debug("Pathfinder: Query '\(operation.operationName)' succeeded (\(data.count) bytes)")
         return data
     }
 
@@ -96,7 +96,7 @@ public actor SpotifyPathfinderClient {
             return try decoder.decode(T.self, from: data)
         } catch {
             if let rawData = String(data: data, encoding: .utf8) {
-                Logger.log("🔴 [SpotifyPathfinder] Decoding failed for \(context). Raw JSON: \(rawData.prefix(500))...")
+                SpotifyLog.debug(" [SpotifyPathfinder] Decoding failed for \(context). Raw JSON: \(rawData.prefix(500))...")
             }
             throw error
         }

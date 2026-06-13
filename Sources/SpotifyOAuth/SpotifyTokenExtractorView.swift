@@ -108,7 +108,7 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
             if let scheme = navigationAction.request.url?.scheme?.lowercased(),
                scheme != "http", scheme != "https", scheme != "about"
             {
-                print("🟡 [SpotifyOAuth] Blocked non-HTTP scheme navigation: \(scheme)")
+                SpotifyLog.debug(" [SpotifyOAuth] Blocked non-HTTP scheme navigation: \(scheme)")
                 decisionHandler(.cancel)
                 return
             }
@@ -193,7 +193,7 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
 
             case "DEBUG":
                 if let msg = payload["msg"] as? String {
-                    print("🟡 [SpotifyOAuth JS]: \(msg)")
+                    SpotifyLog.debug(" [SpotifyOAuth JS]: \(msg)")
                 }
 
             default:
@@ -234,7 +234,7 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
                 isAnonymous: mode == .anonymous
             )
 
-            print("🟢 [SpotifyOAuth] Streaming update. AccessToken: \(accessToken.prefix(10))... ClientToken: \(extractedClientToken?.prefix(10) ?? "NONE")... Upgraded: \(hasUpgradedToken)")
+            SpotifyLog.debug(" [SpotifyOAuth] Streaming update. AccessToken: \(accessToken.prefix(10))... ClientToken: \(extractedClientToken?.prefix(10) ?? "NONE")... Upgraded: \(hasUpgradedToken)")
 
             onTokensExtracted(tokens)
         }

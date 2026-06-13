@@ -8,7 +8,7 @@ struct PathfinderPlaylistResponse: Decodable {
 
     func toDomain() -> SpotifyPlaylist {
         guard let playlist = data?.playlistV2 else {
-            Logger.log("PathfinderPlaylistResponse: No playlistV2 data found in response.")
+            SpotifyLog.warning("PathfinderPlaylistResponse: No playlistV2 data found in response.")
             return SpotifyPlaylist(id: "", name: "Spotify Playlist")
         }
 
@@ -21,7 +21,7 @@ struct PathfinderPlaylistResponse: Decodable {
         )
 
         let resolvedName = normalizedPlaylistName(playlist.name)
-        Logger.log("PathfinderPlaylistResponse: Resolved name '\(resolvedName)' from raw '\(playlist.name ?? "nil")' for URI \(playlist.uri ?? "unknown")")
+        SpotifyLog.debug("PathfinderPlaylistResponse: Resolved name '\(resolvedName)' from raw '\(playlist.name ?? "nil")' for URI \(playlist.uri ?? "unknown")")
 
         return SpotifyPlaylist(
             id: spotifyPathfinderExtractID(from: playlist.uri ?? ""),
@@ -117,7 +117,7 @@ struct PathfinderTrackData: Decodable {
         let resolvedID = id ?? spotifyPathfinderExtractID(from: finalURI)
 
         if resolvedID.isEmpty {
-            Logger.log("PathfinderTrackData: WARNING - Resolved ID is empty for track '\(name ?? "unknown")' (URI: \(finalURI), data.uri: \(uri ?? "nil"), fallback: \(fallbackURI ?? "nil"))")
+            SpotifyLog.warning("PathfinderTrackData: WARNING - Resolved ID is empty for track '\(name ?? "unknown")' (URI: \(finalURI), data.uri: \(uri ?? "nil"), fallback: \(fallbackURI ?? "nil"))")
         }
 
         return SpotifyTrack(

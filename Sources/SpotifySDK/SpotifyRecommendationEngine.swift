@@ -44,7 +44,7 @@ public actor SpotifyRecommendationEngine {
                 let relatedOverview = try await pathfinder.fetchArtistOverview(uri: relatedArtist.uri)
                 candidateTracks.append(contentsOf: relatedOverview.topTracks)
             } catch {
-                Logger.log("Failed to fetch overview for related artist \(relatedArtist.name)")
+                SpotifyLog.debug("Failed to fetch overview for related artist \(relatedArtist.name)")
             }
         }
 
