@@ -53,6 +53,9 @@ public struct SpotifySessionTokens: Sendable, Hashable {
     public var scope: Set<String>
     public var clientID: String?
     public var spotifyWebPlayerCookie: String?
+    /// Durable login credential (survives relaunch). Drives headless token refresh.
+    public var spDcCookie: String?
+    public var spKeyCookie: String?
     public var isAnonymous: Bool
 
     public init(
@@ -62,6 +65,8 @@ public struct SpotifySessionTokens: Sendable, Hashable {
         scope: Set<String> = [],
         clientID: String? = nil,
         spotifyWebPlayerCookie: String? = nil,
+        spDcCookie: String? = nil,
+        spKeyCookie: String? = nil,
         isAnonymous: Bool = true
     ) {
         self.accessToken = accessToken
@@ -70,6 +75,8 @@ public struct SpotifySessionTokens: Sendable, Hashable {
         self.scope = scope
         self.clientID = clientID
         self.spotifyWebPlayerCookie = spotifyWebPlayerCookie
+        self.spDcCookie = spDcCookie
+        self.spKeyCookie = spKeyCookie
         self.isAnonymous = isAnonymous
     }
 

@@ -106,7 +106,7 @@ public struct SpotifyAccountClient: Sendable {
     }
 
     public func profileAttributes() async throws -> SpotifyAccountProfile {
-        let data = try await pathfinder.performQuery(operation: .profileAttributes, variables: [:])
+        let data = try await pathfinder.performQuery(operation: .profileAttributes, variables: [:], forceRefresh: true)
         let response = try JSONDecoder().decode(SpotifyAccountProfileAttributesResponse.self, from: data)
 
         guard let profile = response.data?.me?.profile else {

@@ -14,7 +14,8 @@ public extension SpotifyPathfinderClient {
             "enableWatchFeedEntrypoint": true,
         ]
 
-        let data = try await performQuery(operation: SpotifyPathfinderOperation.fetchPlaylistContents, variables: variables)
+        // Playlist contents drive imports — always run on a freshly-refreshed token.
+        let data = try await performQuery(operation: SpotifyPathfinderOperation.fetchPlaylistContents, variables: variables, forceRefresh: true)
         let response = try decodeResponse(PathfinderPlaylistResponse.self, from: data, context: "playlist '\(uri)'")
         return response.toDomain()
     }

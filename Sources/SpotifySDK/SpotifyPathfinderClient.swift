@@ -3,7 +3,7 @@ import SpotifySDKCore
 
 public actor SpotifyPathfinderClient {
     let auth: SpotifyAuthService
-    private let transport: any SpotifyTransport
+    private let executor: SpotifyRequestExecutor
     private let baseURL: URL
 
     private static let defaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
@@ -13,24 +13,18 @@ public actor SpotifyPathfinderClient {
         transport: any SpotifyTransport = URLSessionSpotifyTransport()
     ) {
         self.auth = auth
-        self.transport = transport
+        self.executor = SpotifyRequestExecutor(auth: auth, transport: transport)
         self.baseURL = URL(string: "https://api-partner.spotify.com/pathfinder/v2/query")!
     }
 
     // MARK: - Raw Query
 
+    /// Run a persisted GraphQL query. `forceRefresh: true` guarantees a freshly-refreshed token
+    /// before the call (used for account/library reads). 401/429 are handled by the executor.
     public func performQuery(
         operation: SpotifyPathfinderOperation,
-        variables: [String: Any]
-    ) async throws -> Data {
-        let tokens = try await auth.currentSessionTokens()
-        return try await performQuery(tokens: tokens, operation: operation, variables: variables)
-    }
-
-    func performQuery(
-        tokens: SpotifySessionTokens,
-        operation: SpotifyPathfinderOperation,
-        variables: [String: Any]
+        variables: [String: Any],
+        forceRefresh: Bool = false
     ) async throws -> Data {
         let payload: [String: Any] = [
             "variables": variables,
@@ -42,48 +36,36 @@ public actor SpotifyPathfinderClient {
                 ],
             ],
         ]
-
         let body = try JSONSerialization.data(withJSONObject: payload, options: [])
+        let baseURL = baseURL
+        let userAgent = Self.defaultUserAgent
 
-        var headers: [String: String] = [
-            "Authorization": "Bearer \(tokens.accessToken.value)",
-            "App-Platform": "WebPlayer",
-            "User-Agent": Self.defaultUserAgent,
-            "Accept": "application/json",
-            "Content-Type": "application/json;charset=UTF-8",
-        ]
-
-        // Ensure client-token is lowercase as per working Daagify implementation
-        if let clientToken = tokens.clientToken?.value {
-            headers["client-token"] = clientToken
-        }
-
-        let request = SpotifyHTTPRequest(
-            url: baseURL,
-            method: .post,
-            headers: headers,
-            body: body
-        )
-
-        SpotifyLog.debug("Pathfinder: Sending query '\(operation.operationName)'")
-        let (data, response) = try await transport.send(request.urlRequest())
-
-        guard response.isSuccess else {
-            let status = response.statusCode
-            SpotifyLog.debug("Pathfinder: Query '\(operation.operationName)' failed with status \(status)")
-            if status == 401 {
-                throw SpotifySDKError.transportFailed(
-                    "Pathfinder query '\(operation.operationName)' returned HTTP 401. This indicates the Authorization token (Bearer...) was rejected."
-                )
-            } else {
-                throw SpotifySDKError.transportFailed(
-                    "Pathfinder query '\(operation.operationName)' returned HTTP \(status)."
-                )
+        SpotifyLog.debug("Pathfinder: Sending query '\(operation.operationName)' (force=\(forceRefresh))")
+        let data = try await executor.send(label: "Pathfinder \(operation.operationName)", forceRefresh: forceRefresh) { tokens in
+            var headers: [String: String] = [
+                "Authorization": "Bearer \(tokens.accessToken.value)",
+                "App-Platform": "WebPlayer",
+                "User-Agent": userAgent,
+                "Accept": "application/json",
+                "Content-Type": "application/json;charset=UTF-8",
+            ]
+            if let clientToken = tokens.clientToken?.value {
+                headers["client-token"] = clientToken
             }
+            return SpotifyHTTPRequest(url: baseURL, method: .post, headers: headers, body: body).urlRequest()
         }
-
         SpotifyLog.debug("Pathfinder: Query '\(operation.operationName)' succeeded (\(data.count) bytes)")
         return data
+    }
+
+    /// Legacy variant — explicit tokens are ignored in favor of the executor's managed/refreshing
+    /// token (kept for source compatibility with existing callers).
+    func performQuery(
+        tokens _: SpotifySessionTokens,
+        operation: SpotifyPathfinderOperation,
+        variables: [String: Any]
+    ) async throws -> Data {
+        try await performQuery(operation: operation, variables: variables)
     }
 
     nonisolated func decodeResponse<T: Decodable>(

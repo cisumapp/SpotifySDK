@@ -63,8 +63,11 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
         private var extractedClientToken: String?
         private var extractedClientID: String?
         private var extractedWebPlayerCookie: String?
+        private var extractedSpDc: String?
+        private var extractedSpKey: String?
 
         private var hasUpgradedToken = false
+        private var lastDeliveredSignature: String?
 
         init(mode: SpotifyAuthMode, onTokensExtracted: @escaping (SpotifySessionTokens) -> Void) {
             self.mode = mode
@@ -125,7 +128,7 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
         }
 
         public func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
-            captureWebPlayerCookie(from: webView)
+            captureCookies(from: webView)
         }
 
         // MARK: - WKScriptMessageHandler
@@ -201,20 +204,16 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
             }
         }
 
-        private func captureWebPlayerCookie(from webView: WKWebView) {
+        private func captureCookies(from webView: WKWebView) {
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
                 guard let self else { return }
-
                 Task { @MainActor in
-                    guard let cookie = cookies.first(where: { $0.name == "sp_t" })?.value else {
-                        return
+                    func value(_ name: String) -> String? {
+                        cookies.first(where: { $0.name == name })?.value
                     }
-
-                    guard self.extractedWebPlayerCookie != cookie else {
-                        return
-                    }
-
-                    self.extractedWebPlayerCookie = cookie
+                    if let v = value("sp_t") { self.extractedWebPlayerCookie = v }
+                    if let v = value("sp_dc") { self.extractedSpDc = v }     // durable credential
+                    if let v = value("sp_key") { self.extractedSpKey = v }
                     self.deliverCurrentTokens()
                 }
             }
@@ -222,6 +221,16 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
 
         private func deliverCurrentTokens() {
             guard let accessToken = extractedAccessToken else { return }
+
+            // For authenticated mode, hold delivery until the durable sp_dc cookie is captured —
+            // that is what makes the session refreshable across relaunches, and gating on it
+            // collapses the previous flurry of partial completions into a single one.
+            if mode == .authenticated, (extractedSpDc ?? "").isEmpty { return }
+
+            // Debounce: only deliver when something meaningful changed.
+            let signature = "\(accessToken)|\(extractedSpDc ?? "")|\(extractedClientToken ?? "")"
+            guard signature != lastDeliveredSignature else { return }
+            lastDeliveredSignature = signature
 
             let tokens = SpotifySessionTokens(
                 accessToken: SpotifyAccessToken(
@@ -231,11 +240,12 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
                 clientToken: extractedClientToken.map { SpotifyClientToken(value: $0) },
                 clientID: extractedClientID,
                 spotifyWebPlayerCookie: extractedWebPlayerCookie,
+                spDcCookie: extractedSpDc,
+                spKeyCookie: extractedSpKey,
                 isAnonymous: mode == .anonymous
             )
 
-            SpotifyLog.debug(" [SpotifyOAuth] Streaming update. AccessToken: \(accessToken.prefix(10))... ClientToken: \(extractedClientToken?.prefix(10) ?? "NONE")... Upgraded: \(hasUpgradedToken)")
-
+            SpotifyLog.debug(" [SpotifyOAuth] Delivering tokens. access=\(accessToken.prefix(8))… sp_dc=\(extractedSpDc != nil) client=\(extractedClientToken != nil) upgraded=\(hasUpgradedToken)")
             onTokensExtracted(tokens)
         }
     }

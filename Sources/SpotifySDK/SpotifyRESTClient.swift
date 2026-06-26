@@ -5,61 +5,34 @@ import SpotifySDKCore
 /// Primarily used as a reliable fallback for Top Tracks and Top Artists,
 /// which are heavily rate-limited or inconsistent via Pathfinder (GraphQL).
 public actor SpotifyRESTClient {
-    private let auth: SpotifyAuthService
-    private let transport: any SpotifyTransport
+    private let executor: SpotifyRequestExecutor
     private let baseURL = URL(string: "https://api.spotify.com/v1")!
 
     public init(
         auth: SpotifyAuthService,
         transport: any SpotifyTransport = URLSessionSpotifyTransport()
     ) {
-        self.auth = auth
-        self.transport = transport
+        self.executor = SpotifyRequestExecutor(auth: auth, transport: transport)
     }
 
     // MARK: - Core Execution
 
     private func performRequest(path: String, queryItems: [URLQueryItem]) async throws -> Data {
-        let tokens = try await auth.currentSessionTokens()
-
-        var urlComponents = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        urlComponents.queryItems = queryItems
-
-        guard let url = urlComponents.url else {
-            throw SpotifySDKError.invalidResponse
+        let baseURL = baseURL
+        return try await executor.send(label: "REST \(path)") { tokens in
+            var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+            components.queryItems = queryItems
+            let url = components.url ?? baseURL.appendingPathComponent(path)
+            return SpotifyHTTPRequest(
+                url: url,
+                method: .get,
+                headers: [
+                    "Authorization": "Bearer \(tokens.accessToken.value)",
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                ]
+            ).urlRequest()
         }
-
-        let headers: [String: String] = [
-            "Authorization": "Bearer \(tokens.accessToken.value)",
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-        ]
-
-        let request = SpotifyHTTPRequest(
-            url: url,
-            method: .get,
-            headers: headers,
-            body: nil
-        )
-
-        let (data, response) = try await transport.send(request.urlRequest())
-
-        guard response.isSuccess else {
-            let status = response.statusCode
-            if status == 429 {
-                // Rate limited
-                let retryAfter = Int(response.headers["Retry-After"] ?? "0") ?? 60
-                SpotifyLog.debug("REST API Rate Limited on \(path). Retry after \(retryAfter)s.")
-                // For a robust implementation, the caller can catch this and handle cooldowns.
-                throw SpotifySDKError.transportFailed("Rate limited. Retry after \(retryAfter)s.")
-            } else if status == 401 {
-                throw SpotifySDKError.tokenExpired
-            } else {
-                throw SpotifySDKError.transportFailed("REST API returned status \(status) for \(path)")
-            }
-        }
-
-        return data
     }
 
     private nonisolated func decodeResponse<T: Decodable>(

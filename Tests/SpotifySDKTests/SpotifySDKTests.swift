@@ -425,12 +425,14 @@ import Testing
     #expect(albumSnapshot.variables.limit == 50)
     #expect(albumSnapshot.extensions.persistedQuery.sha256Hash == "b9bfabef66ed756e5e13f68a942deb60bd4125ec1f1be8cc42769dc0259b4b10")
 
+    // `fetchArtist` uses the `getArtist` operation (decodes PathfinderArtistResponse);
+    // `fetchArtistOverview` is the separate `queryArtistOverview` path.
     let artistSnapshot = try JSONDecoder().decode(SpotifyPathfinderQuerySnapshot.self, from: requests[1].httpBody ?? Data())
-    #expect(artistSnapshot.operationName == "queryArtistOverview")
+    #expect(artistSnapshot.operationName == "getArtist")
     #expect(artistSnapshot.variables.uri == "spotify:artist:artist-1")
     #expect(artistSnapshot.variables.locale == "")
     #expect(artistSnapshot.variables.preReleaseV2 == false)
-    #expect(artistSnapshot.extensions.persistedQuery.sha256Hash == "7f86ff63e38c24973a2842b672abe44c910c1973978dc8a4a0cb648edef34527")
+    #expect(artistSnapshot.extensions.persistedQuery.sha256Hash == "da983e813cbf2b6b5536d713c77d0187e1a3bcda6f8cd5b682e01cd18610ea09")
 }
 
 @Test func fetchHomeAndLibraryDecodeDynamicDocuments() async throws {

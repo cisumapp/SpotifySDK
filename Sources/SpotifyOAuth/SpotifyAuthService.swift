@@ -9,6 +9,9 @@ public actor SpotifyAuthService {
     private let tokenStore: any SpotifyTokenStore
     private var cachedTokens: SpotifySessionTokens?
 
+    /// Refresh this many seconds *before* hard expiry, to absorb clock skew + request latency.
+    private let refreshSkew: TimeInterval = 30
+
     package init(
         provider: any SpotifyAccessTokenProvider,
         tokenStore: any SpotifyTokenStore
@@ -18,16 +21,24 @@ public actor SpotifyAuthService {
         self.tokenStore = tokenStore
     }
 
+    /// Fresh = access token not within the skew window of expiry, and client token (if any) valid.
+    private func isFresh(_ tokens: SpotifySessionTokens) -> Bool {
+        Date() < tokens.accessToken.expiresAt.addingTimeInterval(-refreshSkew)
+            && !(tokens.clientToken?.isExpired ?? false)
+    }
+
     public func currentSessionTokens(forceRefresh: Bool = false) async throws -> SpotifySessionTokens {
-        if !forceRefresh, let cachedTokens, !cachedTokens.isExpired {
+        // Actor isolation serializes callers: the first refreshes + caches, the rest return cache.
+        if !forceRefresh, let cachedTokens, isFresh(cachedTokens) {
             return cachedTokens
         }
 
-        if !forceRefresh, let storedTokens = try await tokenStore.loadTokens(), !storedTokens.isExpired {
+        if !forceRefresh, let storedTokens = try await tokenStore.loadTokens(), isFresh(storedTokens) {
             cachedTokens = storedTokens
             return storedTokens
         }
 
+        SpotifyLog.debug("AuthService refreshing tokens (force=\(forceRefresh)) mode=\(mode.rawValue)")
         let freshTokens = try await provider.fetchTokens()
 
         guard !freshTokens.isExpired else {
@@ -37,6 +48,12 @@ public actor SpotifyAuthService {
         cachedTokens = freshTokens
         try await tokenStore.saveTokens(freshTokens)
         return freshTokens
+    }
+
+    /// Force a headless refresh now (used by scheduled / background / library-entry refresh).
+    @discardableResult
+    public func refreshNow() async throws -> SpotifySessionTokens {
+        try await currentSessionTokens(forceRefresh: true)
     }
 
     public func currentAccessToken(forceRefresh: Bool = false) async throws -> String {

@@ -61,7 +61,12 @@ public final class SpotifyOAuthSession {
 
     private let tokenStore: any SpotifyTokenStore
     private var refreshTask: Task<Void, Never>?
-    private let refreshMargin: TimeInterval = 300 // 5 minutes before expiry
+    private let refreshMargin: TimeInterval = 300 // 5 minutes — proactive scheduling
+    private let staleMargin: TimeInterval = 60    // serve-cache-vs-refresh decision
+
+    /// Headless (no WebView) refresher — the primary refresh path. Reads sp_dc from the token store.
+    @ObservationIgnored
+    private let headless: SpotifyHeadlessTokenProvider
 
     @ObservationIgnored
     private var cancellables = Set<AnyCancellable>()
@@ -72,8 +77,19 @@ public final class SpotifyOAuthSession {
     ) {
         self.mode = mode
         self.tokenStore = tokenStore
+        self.headless = SpotifyHeadlessTokenProvider(
+            mode: mode == .authenticated ? .privateWebPlayer : .publicWebPlayer,
+            tokenStore: tokenStore,
+            totp: SpotifyLiveTOTPSource(),
+            serverTime: SpotifyServerTimeClient()
+        )
 
         setupLifecycleObservation()
+    }
+
+    private func isStale(_ tokens: SpotifySessionTokens) -> Bool {
+        Date() >= tokens.accessToken.expiresAt.addingTimeInterval(-staleMargin)
+            || (tokens.clientToken?.isExpired ?? false)
     }
 
     deinit {
@@ -110,7 +126,7 @@ public final class SpotifyOAuthSession {
 
         // If we have passed the refresh threshold while in the background, refresh immediately.
         if Date() >= refreshAt {
-            triggerSilentRefresh()
+            Task { @MainActor [weak self] in _ = try? await self?.validTokens() }
         } else {
             // Re-schedule the refresh task just in case it got suspended or cancelled.
             scheduleRefresh(for: tokens)
@@ -135,13 +151,20 @@ public final class SpotifyOAuthSession {
     }
 
     /// Attempt to restore tokens from cache on app launch.
+    /// Does NOT bail on an expired token — as long as we have *something* cached we go
+    /// authenticated and let the headless refresher revalidate (the prior behavior of silently
+    /// returning to `.idle` on expiry is what caused "logged out on every launch").
     public func restoreFromCache() async {
-        guard let cached = try? await tokenStore.loadTokens(), !cached.isExpired else {
-            return
+        guard let cached = try? await tokenStore.loadTokens() else {
+            return  // genuinely nothing stored → stay idle
         }
         tokens = cached
         state = .authenticated(cached)
         scheduleRefresh(for: cached)
+        if isStale(cached) {
+            // Refresh now (headless) so the very first request runs on a fresh token.
+            Task { @MainActor [weak self] in _ = try? await self?.validTokens() }
+        }
     }
 
     /// Force a token refresh (shows the webview briefly for silent refresh).
@@ -158,19 +181,34 @@ public final class SpotifyOAuthSession {
         try? await tokenStore.clearTokens()
     }
 
-    /// Get valid tokens, refreshing if needed. Used by SpotifySDK internally.
+    /// Get valid tokens, refreshing headlessly if needed. Used by SpotifySDK internally.
+    /// Primary path: headless `sp_dc`+TOTP refresh. Fallback: silent WebView recovery.
     public func validTokens() async throws -> SpotifySessionTokens {
-        if let tokens, !tokens.isExpired {
+        if let tokens, !isStale(tokens) {
             return tokens
         }
-
-        // Try cache
-        if let cached = try? await tokenStore.loadTokens(), !cached.isExpired {
+        if let cached = try? await tokenStore.loadTokens(), !isStale(cached) {
             tokens = cached
+            state = .authenticated(cached)
             return cached
         }
 
-        throw SpotifySDKError.tokenExpired
+        do {
+            let fresh = try await headless.fetchTokens()
+            tokens = fresh
+            state = .authenticated(fresh)
+            try? await tokenStore.saveTokens(fresh)
+            scheduleRefresh(for: fresh)
+            SpotifyLog.debug(" [SpotifyOAuth] headless refresh succeeded (mode=\(mode.rawValue))")
+            return fresh
+        } catch {
+            SpotifyLog.debug(" [SpotifyOAuth] headless refresh failed: \(error.localizedDescription)")
+            // sp_dc dead/missing → recover via the invisible WebView (uses cached login).
+            if mode == .authenticated {
+                triggerSilentRefresh()
+            }
+            throw error
+        }
     }
 
     // MARK: - Silent Refresh
@@ -185,7 +223,8 @@ public final class SpotifyOAuthSession {
         refreshTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            self?.triggerSilentRefresh()
+            // Headless refresh (falls back to the silent WebView only if headless fails).
+            _ = try? await self?.validTokens()
         }
     }
 

@@ -27,7 +27,7 @@ public extension SpotifyPathfinderClient {
             "includeFoldersWhenFlattening": includeFoldersWhenFlattening,
         ]
 
-        let data = try await performQuery(operation: .libraryV3, variables: variables)
+        let data = try await performQuery(operation: .libraryV3, variables: variables, forceRefresh: true)
         let response = try decodeResponse(PathfinderLibraryResponse.self, from: data, context: "libraryV3")
 
         guard let document = response.data else {
@@ -62,7 +62,7 @@ public extension SpotifyPathfinderClient {
             "includeFoldersWhenFlattening": includeFoldersWhenFlattening,
         ]
 
-        let data = try await performQuery(operation: .libraryV3, variables: variables)
+        let data = try await performQuery(operation: .libraryV3, variables: variables, forceRefresh: true)
         let response = try decodeResponse(SpotifyLibraryV3Response.self, from: data, context: "libraryV3")
         return response.toDomain()
     }
@@ -73,7 +73,7 @@ public extension SpotifyPathfinderClient {
             "limit": limit,
         ]
 
-        let data = try await performQuery(operation: .fetchLibraryTracks, variables: variables)
+        let data = try await performQuery(operation: .fetchLibraryTracks, variables: variables, forceRefresh: true)
         let response = try decodeResponse(SpotifyUserLibraryTracksResponse.self, from: data, context: "fetchLibraryTracks")
         return response.toDomain()
     }
