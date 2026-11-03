@@ -164,6 +164,11 @@ public extension SpotifyPathfinderOperation {
         sha256Hash: "bb67e0af06e8d6f52b531f97468ee4acd44cd0f82b988e15c2ea47b1148efc77"
     )
 
+    static let canvas = SpotifyPathfinderOperation(
+        operationName: "canvas",
+        sha256Hash: "1b1e1915481c99f4349af88268c6b49a2b601cf0db7bca8749b5dd75088486fc"
+    )
+
     static let queryArtistOverview = SpotifyPathfinderOperation(
         operationName: "queryArtistOverview",
         sha256Hash: "7f86ff63e38c24973a2842b672abe44c910c1973978dc8a4a0cb648edef34527"
