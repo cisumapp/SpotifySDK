@@ -17,6 +17,12 @@ public actor SpotifyRESTClient {
 
     // MARK: - Core Execution
 
+    /// A signed request to an endpoint outside the v1 REST API (Canvas), with the same token
+    /// refresh and retry as every other call.
+    func performRaw(label: String, build: @Sendable @escaping (SpotifySessionTokens) -> URLRequest) async throws -> Data {
+        try await executor.send(label: label, build: build)
+    }
+
     private func performRequest(path: String, queryItems: [URLQueryItem]) async throws -> Data {
         let baseURL = baseURL
         return try await executor.send(label: "REST \(path)") { tokens in
