@@ -2,6 +2,8 @@ import Foundation
 @_exported import SpotifyOAuth
 @_exported import SpotifySDKCore
 
+// The facade needs SpotifyOAuthSession (WebView login), so it is Apple-only.
+#if canImport(WebKit)
 @MainActor
 public final class SpotifySDK {
     public let mode: SpotifyAuthMode
@@ -60,3 +62,4 @@ public final class SpotifySDK {
         )
     }
 }
+#endif

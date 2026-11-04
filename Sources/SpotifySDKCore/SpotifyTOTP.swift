@@ -1,6 +1,13 @@
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 // MARK: - TOTP Generator
 
 public enum SpotifyHMACAlgorithm {

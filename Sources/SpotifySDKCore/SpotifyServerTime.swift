@@ -1,5 +1,8 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 /// Abstracts "current time" so the token provider can be tested without network.
 public protocol SpotifyTimeProvider: Sendable {
     func now() async -> Date

@@ -1,3 +1,5 @@
+// Login UI (WebView/SwiftUI/Combine) is Apple-only; Android uses SpotifyAuthService.headless().
+#if canImport(WebKit)
 import SpotifySDKCore
 import SwiftUI
 import WebKit
@@ -250,3 +252,4 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
         }
     }
 }
+#endif

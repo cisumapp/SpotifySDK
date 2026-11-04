@@ -1,5 +1,8 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 /// Headless (no WebView) token provider. Refreshes the Spotify Web Player access token over plain
 /// URLSession using the durable `sp_dc` cookie + a TOTP, exactly like the web client's
 /// `reason=transport` refresh. Works in foreground AND background. The session's WebView is only

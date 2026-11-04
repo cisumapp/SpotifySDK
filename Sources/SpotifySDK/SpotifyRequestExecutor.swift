@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import SpotifySDKCore
 
 /// Centralized authed request execution: injects the current token, and transparently survives

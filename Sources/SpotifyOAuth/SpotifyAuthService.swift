@@ -69,3 +69,21 @@ public actor SpotifyAuthService {
         try await tokenStore.clearTokens()
     }
 }
+
+public extension SpotifyAuthService {
+    /// Anonymous public-web-player tokens over plain HTTP (`/api/token` + TOTP), no WebView.
+    /// Enough for search, catalog and Canvas; this is what platforms without WebKit use.
+    static func headless(transport: any SpotifyTransport = URLSessionSpotifyTransport()) -> SpotifyAuthService {
+        let store = InMemorySpotifyTokenStore()
+        return SpotifyAuthService(
+            provider: SpotifyHeadlessTokenProvider(
+                mode: .publicWebPlayer,
+                tokenStore: store,
+                totp: SpotifyLiveTOTPSource(),
+                serverTime: SpotifyServerTimeClient(),
+                transport: transport
+            ),
+            tokenStore: store
+        )
+    }
+}

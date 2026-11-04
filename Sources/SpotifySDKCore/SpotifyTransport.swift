@@ -1,5 +1,8 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 public struct SpotifyHTTPResponse: Sendable, Hashable {
     public var statusCode: Int
     public var headers: [String: String]
