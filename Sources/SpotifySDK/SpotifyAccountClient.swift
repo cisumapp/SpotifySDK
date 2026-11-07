@@ -123,14 +123,15 @@ public struct SpotifyAccountClient: Sendable {
         let batchSize = 50
 
         while summaries.count < clampedLimit {
-            let page = try await fetchLibrary(limit: min(batchSize, clampedLimit - summaries.count), offset: offset)
-            let playlists = page.playlists
-            summaries.append(contentsOf: playlists)
+            // flatten: playlists inside Spotify folders come back as rows instead of hidden behind a Folder item.
+            let page = try await fetchLibrary(filters: ["Playlists"], limit: batchSize, offset: offset, flatten: true)
+            summaries.append(contentsOf: page.playlists)
 
-            if playlists.count < batchSize || page.totalCount == summaries.count {
+            // Page by raw rows, not playlists: Folder/Liked/NotFound rows are dropped from `playlists`.
+            offset += batchSize
+            if offset >= (page.totalCount ?? 0) {
                 break
             }
-            offset += batchSize
         }
 
         return Array(summaries.prefix(clampedLimit))

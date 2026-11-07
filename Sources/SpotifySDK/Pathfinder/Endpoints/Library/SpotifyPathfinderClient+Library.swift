@@ -75,6 +75,9 @@ public extension SpotifyPathfinderClient {
 
         let data = try await performQuery(operation: .fetchLibraryTracks, variables: variables, forceRefresh: true)
         let response = try decodeResponse(SpotifyUserLibraryTracksResponse.self, from: data, context: "fetchLibraryTracks")
+        // GraphQL errors arrive as 200 with `data: null`; surface them instead of an empty page
+        // (an empty page read as "Liked Songs 0" in the import sheet).
+        guard response.data?.me?.library?.tracks != nil else { throw SpotifySDKError.invalidResponse }
         return response.toDomain()
     }
 }
