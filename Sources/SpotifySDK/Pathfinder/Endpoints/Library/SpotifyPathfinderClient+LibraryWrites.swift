@@ -33,7 +33,14 @@ public extension SpotifyPathfinderClient {
         return lookup.map { $0.data?.saved ?? false }
     }
 
+    /// UserDefaults key that must be `true` before any write is sent. Off unless the app opts in,
+    /// so a stray call can't change someone's Spotify account.
+    nonisolated static let writesEnabledKey = "SpotifySDK.writesEnabled"
+
     private func mutate(_ operation: SpotifyPathfinderOperation, _ variables: [String: Any]) async throws {
+        guard UserDefaults.standard.bool(forKey: Self.writesEnabledKey) else {
+            throw SpotifySDKError.unsupportedMode("Spotify library writes are turned off")
+        }
         let data = try await performQuery(operation: operation, variables: variables, forceRefresh: true)
         // Pathfinder reports failures as 200 + `errors`; don't let a failed write look like success.
         if let errors = try? JSONDecoder().decode(ErrorsResponse.self, from: data).errors, let first = errors.first {
