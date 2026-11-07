@@ -129,6 +129,28 @@ public extension SpotifyPathfinderOperation {
         sha256Hash: "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240"
     )
 
+    // Library writes. add/remove share one persisted document; the operation name picks the mutation.
+    static let addToLibrary = SpotifyPathfinderOperation(
+        operationName: "addToLibrary",
+        sha256Hash: "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148"
+    )
+
+    static let removeFromLibrary = SpotifyPathfinderOperation(
+        operationName: "removeFromLibrary",
+        sha256Hash: "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148"
+    )
+
+    /// Adds/removes items in a playlist or Liked Songs (`spotify:collection:tracks`).
+    static let applyCurations = SpotifyPathfinderOperation(
+        operationName: "applyCurations",
+        sha256Hash: "05b739a3a73091c213385233b9d3ed8a857c2ca29d2eebadb3d04ed12e288697"
+    )
+
+    static let areEntitiesInLibrary = SpotifyPathfinderOperation(
+        operationName: "areEntitiesInLibrary",
+        sha256Hash: "134337999233cc6fdd6b1e6dbf94841409f04a946c5c7b744b09ba0dfe5a85ed"
+    )
+
     static let profileAttributes = SpotifyPathfinderOperation(
         operationName: "profileAttributes",
         sha256Hash: "53bcb064f6cd18c23f752bc324a791194d20df612d8e1239c735144ab0399ced"
