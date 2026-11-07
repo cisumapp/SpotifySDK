@@ -30,6 +30,8 @@ public struct SpotifyLibraryPage: Sendable, Hashable {
     public var totalCount: Int?
     public var playlists: [SpotifyLibraryPlaylistSummary]
     public var likedSongs: SpotifyLibraryPlaylistSummary?
+    /// Followed artists (rows only appear when the `Artists` filter is selected or no filter is set).
+    public var artists: [SpotifyArtist]
 
     public init(
         pageInfo: SpotifyLibraryPageInfo = .init(),
@@ -39,7 +41,8 @@ public struct SpotifyLibraryPage: Sendable, Hashable {
         selectedSortOrder: SpotifyLibraryOption? = nil,
         totalCount: Int? = nil,
         playlists: [SpotifyLibraryPlaylistSummary] = [],
-        likedSongs: SpotifyLibraryPlaylistSummary? = nil
+        likedSongs: SpotifyLibraryPlaylistSummary? = nil,
+        artists: [SpotifyArtist] = []
     ) {
         self.pageInfo = pageInfo
         self.availableFilters = availableFilters
@@ -49,6 +52,7 @@ public struct SpotifyLibraryPage: Sendable, Hashable {
         self.totalCount = totalCount
         self.playlists = playlists
         self.likedSongs = likedSongs
+        self.artists = artists
     }
 }
 
@@ -125,7 +129,8 @@ struct SpotifyLibraryV3PagePayload: Decodable {
             selectedSortOrder: selectedSortOrder?.toDomain(),
             totalCount: totalCount,
             playlists: deduplicatePlaylists(mappedPlaylists),
-            likedSongs: likedSongs
+            likedSongs: likedSongs,
+            artists: playlistItems.compactMap { $0.item?.data?.artist() }
         )
     }
 
@@ -175,6 +180,11 @@ struct SpotifyLibraryV3ItemData: Decodable {
     let revisionId: String?
     let uri: String?
     let count: Int?
+    let profile: ArtistProfile?
+    let visuals: ArtistVisuals?
+
+    struct ArtistProfile: Decodable { let name: String? }
+    struct ArtistVisuals: Decodable { let avatarImage: SpotifyLibraryV3PseudoPlaylistImage? }
 
     private enum CodingKeys: String, CodingKey {
         case typename = "__typename"
@@ -187,6 +197,20 @@ struct SpotifyLibraryV3ItemData: Decodable {
         case revisionId
         case uri
         case count
+        case profile
+        case visuals
+    }
+
+    func artist() -> SpotifyArtist? {
+        guard typename == "Artist", let uri, let name = profile?.name else { return nil }
+        return SpotifyArtist(
+            id: uri.replacingOccurrences(of: "spotify:artist:", with: ""),
+            name: name,
+            uri: uri,
+            images: (visuals?.avatarImage?.sources ?? []).compactMap { source in
+                source.url.flatMap(URL.init(string:)).map { SpotifyImage(url: $0, width: source.width, height: source.height) }
+            }
+        )
     }
 
     func playlistSummary(addedAt: Date? = nil) -> SpotifyLibraryPlaylistSummary? {

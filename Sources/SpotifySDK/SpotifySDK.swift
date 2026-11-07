@@ -15,6 +15,8 @@ public final class SpotifySDK {
     public let playlists: SpotifyPlaylistClient
     public let restClient: SpotifyRESTClient
     public let recommendations: SpotifyRecommendationEngine
+    /// Lyrics and other JSON spclient endpoints.
+    public let spclient: SpotifySpClient
 
     /// Initialize the SpotifySDK with a SpotifyOAuth session.
     /// The session handles token extraction and lifecycle via WebView.
@@ -39,6 +41,7 @@ public final class SpotifySDK {
         self.search = SpotifySearchClient(pathfinder: pathfinder)
         self.playlists = SpotifyPlaylistClient(pathfinder: pathfinder)
         self.restClient = SpotifyRESTClient(auth: auth, transport: transport)
+        self.spclient = SpotifySpClient(auth: auth, transport: transport)
         self.recommendations = SpotifyRecommendationEngine(
             pathfinder: pathfinder,
             restClient: restClient,

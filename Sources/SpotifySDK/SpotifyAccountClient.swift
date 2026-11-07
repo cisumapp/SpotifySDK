@@ -90,6 +90,7 @@ public struct SpotifyAccountClient: Sendable {
     private let pathfinder: SpotifyPathfinderClient
     private let auth: SpotifyAuthService
     private let transport: any SpotifyTransport
+    private let spclient: SpotifySpClient
 
     public init(
         pathfinder: SpotifyPathfinderClient,
@@ -99,6 +100,7 @@ public struct SpotifyAccountClient: Sendable {
         self.pathfinder = pathfinder
         self.auth = auth
         self.transport = transport
+        self.spclient = SpotifySpClient(auth: auth, transport: transport)
     }
 
     public func profile() async throws -> SpotifyAccountProfile {
@@ -161,6 +163,26 @@ public struct SpotifyAccountClient: Sendable {
             folderUri: folderUri,
             includeFoldersWhenFlattening: includeFoldersWhenFlattening
         )
+    }
+
+    /// Artists the user follows, in library order (Recents by default).
+    public func followedArtists(limit: Int = 200) async throws -> [SpotifyArtist] {
+        var artists: [SpotifyArtist] = []
+        var offset = 0
+        while artists.count < limit {
+            let page = try await fetchLibrary(filters: ["Artists"], limit: 50, offset: offset)
+            artists.append(contentsOf: page.artists)
+            offset += 50
+            if offset >= (page.totalCount ?? 0) {
+                break
+            }
+        }
+        return Array(artists.prefix(limit))
+    }
+
+    /// Recently played contexts (playlists, albums, artists), newest first.
+    public func recentlyPlayed(limit: Int = 50) async throws -> [SpotifyRecentlyPlayedContext] {
+        try await spclient.recentlyPlayed(username: profile().username, limit: limit)
     }
 
     public func likedSongs(offset: Int = 0, limit: Int = 50) async throws -> SpotifyLikedSongsPage {
