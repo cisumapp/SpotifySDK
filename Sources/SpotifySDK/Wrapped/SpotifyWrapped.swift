@@ -9,6 +9,13 @@ public struct SpotifyWrapped: Sendable, Equatable, Codable {
         public var subtitle: String?
         public var uri: String?
         public var imageURL: URL?
+
+        public init(name: String, subtitle: String? = nil, uri: String? = nil, imageURL: URL? = nil) {
+            self.name = name
+            self.subtitle = subtitle
+            self.uri = uri
+            self.imageURL = imageURL
+        }
     }
 
     public var totalMinutes: Int?
@@ -18,6 +25,8 @@ public struct SpotifyWrapped: Sendable, Equatable, Codable {
     public var topArtists: [Item] = []
     public var topAlbums: [Item] = []
     public var topGenres: [String] = []
+
+    public init() {}
 
     public var isEmpty: Bool { totalMinutes == nil && topSongs.isEmpty && topArtists.isEmpty && topAlbums.isEmpty && topGenres.isEmpty }
 
