@@ -41,6 +41,24 @@ public actor SpotifySpClient {
         }
     }
 
+    /// The Wrapped story feed, decoded. Same endpoint the iOS app uses; whether Spotify serves it to a
+    /// web-player token is unverified. Empty result when no Wrapped is live.
+    public func wrapped() async throws -> SpotifyWrapped {
+        let url = baseURL.appendingPathComponent("watch-feed-view/v1/feed")
+        let body = SpotifyWrapped.requestBody()
+        let data = try await executor.send(label: "spclient wrapped feed") { tokens in
+            var headers = [
+                "Authorization": "Bearer \(tokens.accessToken.value)",
+                "Accept": "application/protobuf",
+                "Content-Type": "application/protobuf",
+                "App-Platform": "WebPlayer",
+            ]
+            if let clientToken = tokens.clientToken?.value { headers["client-token"] = clientToken }
+            return SpotifyHTTPRequest(url: url, method: .post, headers: headers, body: body).urlRequest()
+        }
+        return SpotifyWrapped.decode(data)
+    }
+
     /// GET returning the body, or `nil` on 404 (spclient's "nothing here").
     private func get(_ path: String, query: [String: String]) async throws -> Data? {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
