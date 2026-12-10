@@ -63,6 +63,7 @@ struct SpotifyWrappedTests {
         let w = SpotifyWrapped.decode(try Data(contentsOf: URL(fileURLWithPath: path)))
         print("WRAPPED minutes=\(String(describing: w.totalMinutes)) artistsCount=\(String(describing: w.distinctArtists)) songs=\(w.topSongs.count) artists=\(w.topArtists.count) albums=\(w.topAlbums.count) genres=\(w.topGenres.count)")
         print("WRAPPED songs:", w.topSongs.map(\.name), "artists:", w.topArtists.map(\.name), "albums:", w.topAlbums.map(\.name), "genres:", w.topGenres)
+        if let out = ProcessInfo.processInfo.environment["WRAPPED_JSON_OUT"] { try JSONEncoder().encode(w).write(to: URL(fileURLWithPath: out)) }
         #expect(!w.isEmpty)
     }
 }
