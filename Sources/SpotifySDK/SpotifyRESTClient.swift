@@ -67,6 +67,27 @@ public actor SpotifyRESTClient {
         return page.items.map { $0.toDomain() }
     }
 
+    /// The user's most recently played tracks, newest first, each with when it finished playing.
+    /// Spotify keeps only the last 50, so history has to be collected by calling this regularly.
+    public func fetchRecentlyPlayed(limit: Int = 50) async throws -> [SpotifyPlayedTrack] {
+        let data = try await performRequest(path: "me/player/recently-played", queryItems: [URLQueryItem(name: "limit", value: String(limit))])
+        return try Self.decodeRecentlyPlayed(data)
+    }
+
+    static func decodeRecentlyPlayed(_ data: Data) throws -> [SpotifyPlayedTrack] {
+        struct Item: Decodable {
+            let track: RESTTrack
+            let played_at: String
+        }
+        struct Page: Decodable { let items: [Item] }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return try JSONDecoder().decode(Page.self, from: data).items.compactMap { item in
+            guard let date = formatter.date(from: item.played_at) ?? ISO8601DateFormatter().date(from: item.played_at) else { return nil }
+            return SpotifyPlayedTrack(track: item.track.toDomain(), playedAt: date)
+        }
+    }
+
     /// Fetches the current user's top artists.
     /// - Parameters:
     ///   - timeRange: "short_term" (4 weeks), "medium_term" (6 months), or "long_term" (all time).
@@ -203,4 +224,11 @@ private struct RESTTrack: Decodable {
             externalIDs: external_ids
         )
     }
+}
+
+/// One entry of the user's recently-played list.
+public struct SpotifyPlayedTrack: Sendable, Hashable {
+    public var track: SpotifyTrack
+    /// When playback finished.
+    public var playedAt: Date
 }
