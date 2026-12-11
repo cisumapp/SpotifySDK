@@ -107,6 +107,24 @@ public actor SpotifyLiveTOTPSource: SpotifyTOTPSource {
             return cachedSecret
         }
 
+        #if DEBUG
+        // Local-only: the third-party feed below is gone, so read the secret from Spotify's own
+        // web-player bundle. Falls through to the old path if that fails.
+        do {
+            let live = try await SpotifyWebPlayerSecrets.fetchLatest(session: session)
+            let cached = CachedSecret(
+                version: live.version,
+                bytes: live.bytes,
+                expiry: Date().addingTimeInterval(6 * 60 * 60) // secrets rotate rarely; the bundle is ~5 MB
+            )
+            cachedSecret = cached
+            SpotifyLog.debug(" [SpotifyTOTP] secret from web-player bundle, version \(live.version)")
+            return cached
+        } catch {
+            SpotifyLog.debug(" [SpotifyTOTP] web-player bundle secret failed: \(error)")
+        }
+        #endif
+
         guard let url = URL(string: "https://code.thetadev.de/ThetaDev/spotify-secrets/raw/branch/main/secrets/secretDict.json") else {
             cachedSecret = fallbackSecret
             return fallbackSecret
