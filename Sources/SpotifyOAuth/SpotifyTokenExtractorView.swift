@@ -56,7 +56,7 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
     // MARK: - Coordinator
 
     @MainActor
-    public final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    public final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let mode: SpotifyAuthMode
         let onTokensExtracted: (SpotifySessionTokens) -> Void
 
@@ -100,11 +100,49 @@ public struct SpotifyTokenExtractorView: PlatformViewRepresentable {
             // }
 
             config.userContentController = contentController
+            // "Continue with Google" opens a popup that talks back to the page through window.opener.
+            config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
             let webView = WKWebView(frame: .zero, configuration: config)
             webView.navigationDelegate = self
+            webView.uiDelegate = self
+            // Google refuses sign-in from a browser that does not identify as Safari; a bare WKWebView does not.
+            webView.customUserAgent = Self.safariUserAgent
             webView.load(URLRequest(url: url))
             return webView
+        }
+
+        #if os(macOS)
+        private static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+        #else
+        private static let safariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        #endif
+
+        // MARK: - WKUIDelegate
+
+        /// Provider popups (Google, Facebook, Apple) are real child web views: they must share the
+        /// opener's configuration, and the page closes them itself once it has the answer.
+        public func webView(
+            _ webView: WKWebView,
+            createWebViewWith configuration: WKWebViewConfiguration,
+            for _: WKNavigationAction,
+            windowFeatures _: WKWindowFeatures
+        ) -> WKWebView? {
+            let popup = WKWebView(frame: webView.bounds, configuration: configuration)
+            popup.navigationDelegate = self
+            popup.uiDelegate = self
+            popup.customUserAgent = Self.safariUserAgent
+            #if os(macOS)
+            popup.autoresizingMask = [.width, .height]
+            #else
+            popup.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            #endif
+            webView.addSubview(popup)
+            return popup
+        }
+
+        public func webViewDidClose(_ webView: WKWebView) {
+            webView.removeFromSuperview()
         }
 
         // MARK: - WKNavigationDelegate
