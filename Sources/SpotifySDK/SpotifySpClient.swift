@@ -25,6 +25,23 @@ public actor SpotifySpClient {
         return try JSONDecoder().decode(LyricsResponse.self, from: data).lyrics.toDomain()
     }
 
+    /// The data stories Spotify makes for a Blend playlist (intro first). Empty when the playlist is
+    /// not a Blend: spclient answers 404 and `get` turns that into `nil`.
+    public func blendStories(playlistID: String) async throws -> [SpotifyBlendStoryCard] {
+        let id = playlistID.replacingOccurrences(of: "spotify:playlist:", with: "")
+        guard let data = try await get("blend-invitation/v3/data-stories/\(id)", query: [:]) else { return [] }
+        let response = try JSONDecoder().decode(SpotifyBlendResponse.self, from: data)
+        return ([response.introStory].compactMap { $0 } + (response.stories ?? [])).map {
+            SpotifyBlendStoryCard(
+                title: $0.title?.text,
+                subtitle: $0.subtitle?.text,
+                body: $0.body?.text,
+                imageURL: $0.image.flatMap(URL.init(string:)),
+                backgroundColor: $0.backgroundColor
+            )
+        }
+    }
+
     /// Contexts (playlists, albums, artists…) the user played recently, newest first.
     /// The path needs the real username; `me` / `@me` answer 403.
     public func recentlyPlayed(username: String, limit: Int = 50) async throws -> [SpotifyRecentlyPlayedContext] {
