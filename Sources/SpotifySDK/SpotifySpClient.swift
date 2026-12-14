@@ -31,15 +31,22 @@ public actor SpotifySpClient {
         let id = playlistID.replacingOccurrences(of: "spotify:playlist:", with: "")
         guard let data = try await get("blend-invitation/v3/data-stories/\(id)", query: [:]) else { return [] }
         let response = try JSONDecoder().decode(SpotifyBlendResponse.self, from: data)
-        return ([response.introStory].compactMap { $0 } + (response.stories ?? [])).map {
+        let intro = response.introStory.map {
             SpotifyBlendStoryCard(
-                title: $0.title?.text,
-                subtitle: $0.subtitle?.text,
-                body: $0.body?.text,
-                imageURL: $0.image.flatMap(URL.init(string:)),
-                backgroundColor: $0.backgroundColor
+                title: $0.title1?.text, subtitle: $0.subtitle1?.text,
+                body: $0.title2?.text ?? $0.subtitle2?.text,
+                imageURL: nil, backgroundColor: $0.backgroundColor, textColor: $0.title1?.textColor
             )
         }
+        let rest = (response.stories ?? []).map {
+            SpotifyBlendStoryCard(
+                title: $0.title?.text, subtitle: $0.subtitle?.text,
+                body: $0.body?.text ?? $0.button?.storyText?.text,
+                imageURL: $0.image.flatMap(URL.init(string:)),
+                backgroundColor: $0.backgroundColor, textColor: $0.title?.textColor
+            )
+        }
+        return (intro.map { [$0] } ?? []) + rest
     }
 
     /// Contexts (playlists, albums, artists…) the user played recently, newest first.
