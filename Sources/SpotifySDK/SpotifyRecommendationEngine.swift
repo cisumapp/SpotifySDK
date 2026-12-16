@@ -20,9 +20,12 @@ public actor SpotifyRecommendationEngine {
 
     /// Generates a radio-like queue of recommended tracks based on a seed track.
     public func generateRecommendations(for seedTrack: SpotifyTrack, limit: Int = 30) async throws -> [SpotifyTrack] {
-        // 1. Gather User Taste Profile (from cache if possible)
-        let topArtists = try await getTopArtists()
-        let topTracks = try await getTopTracks()
+        // 1. Gather User Taste Profile (from cache if possible). Anonymous sessions have none
+        // (/me/top needs a sign-in), so they score on the seed alone.
+        // (Asking anyway costs ~5 s to fail.)
+        let signedIn = (try? await pathfinder.auth.currentSessionTokens())?.isAnonymous == false
+        let topArtists = signedIn ? (try? await getTopArtists()) ?? [] : []
+        let topTracks = signedIn ? (try? await getTopTracks()) ?? [] : []
 
         // 2. Fetch Candidates
         // We use the primary artist of the seed track to get an overview (which contains related artists and their top tracks).
@@ -39,13 +42,20 @@ public actor SpotifyRecommendationEngine {
 
         // Fetch top tracks for related artists to build a wide candidate pool
         // To avoid long load times, we might only fetch the first 3-5 related artists' top tracks
-        for relatedArtist in overview.relatedArtists.prefix(5) {
-            do {
-                let relatedOverview = try await pathfinder.fetchArtistOverview(uri: relatedArtist.uri)
-                candidateTracks.append(contentsOf: relatedOverview.topTracks)
-            } catch {
-                SpotifyLog.debug("Failed to fetch overview for related artist \(relatedArtist.name)")
+        // Concurrently: one at a time took ~7 s.
+        let pathfinder = pathfinder
+        await withTaskGroup(of: [SpotifyTrack].self) { group in
+            for relatedArtist in overview.relatedArtists.prefix(5) {
+                group.addTask {
+                    do {
+                        return try await pathfinder.fetchArtistOverview(uri: relatedArtist.uri).topTracks
+                    } catch {
+                        SpotifyLog.debug("Failed to fetch overview for related artist \(relatedArtist.name)")
+                        return []
+                    }
+                }
             }
+            for await tracks in group { candidateTracks.append(contentsOf: tracks) }
         }
 
         // 3. Score Candidates

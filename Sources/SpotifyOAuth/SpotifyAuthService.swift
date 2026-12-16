@@ -92,3 +92,16 @@ public extension SpotifyAuthService {
         )
     }
 }
+
+public extension SpotifyAuthService {
+    /// One anonymous web-player session for the whole app: what Home and radio use when nobody is
+    /// signed in to Spotify. Home needs the web player's device cookie `sp_t`, so one is made up.
+    static let anonymous: SpotifyAuthService = {
+        let deviceID = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let seed = SpotifySessionTokens(
+            accessToken: SpotifyAccessToken(value: "", expiresAt: .distantPast),
+            spotifyWebPlayerCookie: deviceID
+        )
+        return headless(store: InMemorySpotifyTokenStore(tokens: seed))
+    }()
+}

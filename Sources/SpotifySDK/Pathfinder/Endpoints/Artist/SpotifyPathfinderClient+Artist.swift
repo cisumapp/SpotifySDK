@@ -48,8 +48,7 @@ public extension SpotifyPathfinderClient {
             throw SpotifySDKError.invalidResponse
         }
 
-        // Use an empty tracks list if track mapping fails, we can flesh out the PathfinderTrack -> SpotifyTrack mapper properly if needed
-        let topTracks = union.relatedContent?.topTracks?.items?.compactMap { item -> SpotifyTrack? in
+        let topTracks = (union.discography?.topTracks ?? union.relatedContent?.topTracks)?.items?.compactMap { item -> SpotifyTrack? in
             item.track?.toDomain()
         } ?? []
 

@@ -15,10 +15,17 @@ struct ArtistUnion: Decodable {
     let uri: String?
     let profile: ArtistProfile?
     let visuals: ArtistVisuals?
+    let discography: ArtistDiscography?
     let relatedContent: ArtistRelatedContent?
 }
 
+/// Where Spotify actually puts an artist's top tracks (`relatedContent` has none).
+struct ArtistDiscography: Decodable {
+    let topTracks: TopTracksList?
+}
+
 struct ArtistProfile: Decodable {
+    let name: String?
     let biography: Biography?
 }
 
@@ -46,8 +53,7 @@ struct RelatedArtistItem: Decodable {
     let visuals: ArtistVisuals?
 
     func toDomain() -> SpotifyArtist {
-        let name = profile?.biography?.text ?? "" // or name if we had it
-        // Since we don't have name mapped from the bare profile, we fallback
+        let name = profile?.name ?? ""
         return SpotifyArtist(
             id: id ?? "",
             name: name,
