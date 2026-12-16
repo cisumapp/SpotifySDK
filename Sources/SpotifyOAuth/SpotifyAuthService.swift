@@ -71,13 +71,18 @@ public actor SpotifyAuthService {
 }
 
 public extension SpotifyAuthService {
-    /// Anonymous public-web-player tokens over plain HTTP (`/api/token` + TOTP), no WebView.
-    /// Enough for search, catalog and Canvas; this is what platforms without WebKit use.
-    static func headless(transport: any SpotifyTransport = URLSessionSpotifyTransport()) -> SpotifyAuthService {
-        let store = InMemorySpotifyTokenStore()
-        return SpotifyAuthService(
+    /// Web-player tokens over plain HTTP (`/api/token` + TOTP), no WebView: what platforms without
+    /// WebKit use. Anonymous by default, enough for search, catalog and Canvas. `.privateWebPlayer`
+    /// signs in with the `sp_dc` cookie in `store` (library, Liked Songs) and throws `tokenExpired`
+    /// once Spotify stops accepting it.
+    static func headless(
+        mode: SpotifyClientMode = .publicWebPlayer,
+        store: any SpotifyTokenStore = InMemorySpotifyTokenStore(),
+        transport: any SpotifyTransport = URLSessionSpotifyTransport()
+    ) -> SpotifyAuthService {
+        SpotifyAuthService(
             provider: SpotifyHeadlessTokenProvider(
-                mode: .publicWebPlayer,
+                mode: mode,
                 tokenStore: store,
                 totp: SpotifyLiveTOTPSource(),
                 serverTime: SpotifyServerTimeClient(),
