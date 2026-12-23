@@ -186,11 +186,17 @@ struct PathfinderAlbumTrackPage: Decodable {
 }
 
 struct PathfinderAlbumTrackEntry: Decodable {
+    /// Where `getAlbum` puts the song.
+    let track: PathfinderTrackData?
     let data: PathfinderTrackData?
     let item: PathfinderTrackWrapper?
     let itemV2: PathfinderTrackWrapper?
 
     func toDomainTrack() -> SpotifyTrack? {
+        if let track {
+            return track.toDomain()
+        }
+
         if let data, data.isPlayableContent {
             return data.toDomain()
         }
